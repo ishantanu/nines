@@ -2,20 +2,23 @@
 
 > **Experimental.** Turn it on with `NINES_FEATURES=incidents`. It may change in any release; see [feature maturity](maturity.md).
 
-An incident record captures user-visible reliability loss. Nines fills in what it already knows, so responders and postmortem authors never retype it:
+An incident record is the error budget side of an incident. Nines measures reliability; your incident tool runs the response. Nines fills in what it already knows, so nobody retypes it:
 
 - when each critical burn alert fired and cleared;
 - the error budget the incident consumed on each affected SLO;
 - the critical user journeys those SLOs belong to;
 - the SLO and journey revisions in force at the time.
 
-Nines does not page anyone or run incident command. Keep your paging and response tools; links to them are planned (#90).
+People add two things: links to the incident in their response tool and to the postmortem written there, and the action items that change SLOs and journeys.
+
+Nines does not page anyone, run incident command, or host postmortems. Keep your paging, response and writing tools.
 
 ## How incidents open
 
 - **From a critical burn alert.** When a policy with `severity: critical` fires, or the single unnamed policy of an SLO that has only one, Nines opens an incident starting when the alert fired.
 - **From another alerting tool.** Alertmanager, PagerDuty, cloud alerts or a script can send alerts that open or join incidents; see below.
-- **By declaration.** An editor can declare an incident at any time, for chosen SLOs or none. Declaring early carries no penalty: alerts on those SLOs join the declared incident instead of opening another.
+
+Incidents are not declared by hand in Nines. Declare them in your incident tool and send its alert here, so both records start from the same signal.
 
 One incident groups related alerts:
 
@@ -41,7 +44,8 @@ SLOs catch problems users feel on the journeys you measure. Causes elsewhere, su
 How alerts are handled:
 
 - **What opens an incident.** Only firing alerts open incidents. Alerts with severity `warning`, `info` or `none` are ignored, so route only paging alerts here.
-- **Repeats and resolution.** A repeated notification changes nothing. A resolved alert is recorded; when nothing fires any more, the incident moves to monitoring, as with SLO alerts.
+- **Repeats and resolution.** A repeated notification changes nothing. A resolved alert is recorded; when nothing fires any more, the incident is recovering, as with SLO alerts.
+- **Link to the incident.** The first alert's `url` becomes the incident's link to your tool; you can change it on the incident.
 - **Grouping.** Label an alert with `nines_slo` or `nines_journey` (comma-separated IDs) to group it with incidents on those SLOs or journeys. A later burn alert on the same journey joins it.
 - **"Not detected by any SLO".** An incident no SLO alert fired for is marked this way. Nines cannot measure its impact, and the portal offers to define an SLO that would catch the next one.
 - **Credentials.** Sending alerts needs a token with the editor role. Give each tool its own token, granted for exactly one tenant: then the tool needs no `X-Nines-Tenant` header, which Alertmanager cannot always set. Links must be http or https without embedded credentials, or they are dropped.
@@ -64,21 +68,21 @@ route:
 
 ## Lifecycle
 
-| State      | Meaning                                                                 |
-| ---------- | ----------------------------------------------------------------------- |
-| Detected   | Something is wrong and users are affected.                               |
-| Mitigated  | The impact has stopped; the cause may still be present.                  |
-| Monitoring | Waiting to see whether the fix holds.                                    |
-| Resolved   | Closed. A later burn opens a new incident.                               |
+Nines moves incidents itself, from their alerts:
 
-- Responders move an incident between states. Each change records who made it, when, and an optional note.
-- When every critical alert in an incident has cleared, Nines moves a detected or mitigated incident to monitoring. If an alert fires again while monitoring, it goes back to detected. A flapping alert therefore stays one incident.
-- Only a person resolves an incident.
-- A change states the revision it was made against, so two responders cannot overwrite each other's decision.
+| State      | Meaning                                                              |
+| ---------- | -------------------------------------------------------------------- |
+| Burning    | At least one alert in the incident is firing.                        |
+| Recovering | Every alert has cleared. If one fires again, it is burning again.    |
+| Closed     | Every alert stayed clear for an hour. A later burn opens a new incident. |
+
+- A flapping alert stays one incident, because it refires within the hour.
+- There are no lifecycle buttons. Mitigation and resolution are decisions your incident tool records; Nines measures the budget until the alerts stay clear.
+- Incidents recorded before this change may show **Mitigated**; they close the same way.
 
 ## Impact
 
-For each affected SLO, the impact is the bad events from when users started to be affected until the incident's resolution (or now), divided by the error budget the SLO's window allowed at that moment. These are the same quantities the SLO's status uses.
+For each affected SLO, the impact is the bad events from when users started to be affected until its alerts cleared (or now), divided by the error budget the SLO's window allowed at that moment. These are the same quantities the SLO's status uses.
 
 - **When impact started.** A burn alert fires after its windows and pending time have passed, so users are affected before it fires. Nines walks back from the alert through consecutive intervals that burned budget faster than the SLO allows, up to the alert's long window, and reports where that run began. A gap in the data stops the walk, so the start is never earlier than the evidence shows.
 - **Missing data.** When some intervals during the incident have no data, the observed bad events are reported as a floor ("at least"), because the missing intervals can only add more. The budget consumed stays unknown: the missing traffic would also have changed the budget.
@@ -89,6 +93,13 @@ The impact is computed when you read the incident, never stored. The budget cons
 - the SLO's window had no traffic, so it allowed no budget;
 - the SLO's definition changed after the incident, so its samples are not comparable;
 - the telemetry provider evaluates the SLO's windows itself, so per-interval samples are not stored.
+
+## Links and action items
+
+- **Links.** Each incident links to the incident in your response tool and to its postmortem. Mark the postmortem published once it is; that satisfies the [error budget policy](error-budget-policy.md#require-a-postmortem).
+- **Action items.** Record the follow-up work that prevents, detects or mitigates the next incident, with an owner, a due date, and the SLO or journey it changes. Open items show on that SLO's or journey's page, overdue first, until marked done.
+- **Not detected by any SLO.** Such an incident keeps an action item to define an SLO that would have caught it. It can be marked done, never removed.
+- **Revisions.** Each change states the incident revision it was made against, so two people cannot overwrite each other. Changes go on the timeline with who made them.
 
 ## In the portal
 
@@ -101,43 +112,39 @@ Open **Incidents** under Reliability. The list shows each incident's state and i
   - the budget consumed, or **Unknown** with the reason;
   - data coverage and the definition revision in force.
 
-  Below that are the affected journeys and the timeline.
-- **Lifecycle.** Each button asks for a note, which goes on the timeline with your name. Viewers and agents see the incident but cannot change it.
-- **Declare incident** opens one for chosen SLOs.
-- **Start review** opens a [reliability review](architecture.md) scoped to the incident, when reliability reviews are turned on.
+  Below that are the links, the action items, the affected journeys and the timeline.
+- **Editing.** Editors and owners edit links and action items. Viewers and agents see them but cannot change them.
 
 ## Using the API
 
-Reading incidents needs any role. Declaring and changing state needs the editor or owner role; agents can read but not declare or resolve.
+Reading incidents needs any role. Changing links and action items needs the editor or owner role.
 
 ```sh
 # Recent incidents, newest first, with impact.
 curl -H "Authorization: Bearer $TOKEN" -H "X-Nines-Tenant: $TENANT" "$NINES_URL/api/incidents?limit=20"
 
-# Declare one.
+# Link the postmortem and mark it published, at the revision you read.
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "X-Nines-Tenant: $TENANT" \
-  -d '{"title":"Checkout errors after the 14:00 deploy","slos":["checkout-availability"]}' \
-  "$NINES_URL/api/incidents"
+  -d '{"incident":"https://example.pagerduty.com/incidents/P123","postmortem":"https://docs.example/pm-123","postmortemPublished":true,"expectedRevision":3}' \
+  "$NINES_URL/api/incidents/INCIDENT_ID/links"
 
-# Mark it mitigated, at the revision you read.
+# Replace the action items, at the revision you read.
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "X-Nines-Tenant: $TENANT" \
-  -d '{"state":"mitigated","expectedRevision":1,"note":"Rolled back."}' \
-  "$NINES_URL/api/incidents/INCIDENT_ID/transition"
+  -d '{"items":[{"id":"retry-budget","title":"Cap client retries","owner":"payments","due":"2026-12-15","kind":"prevent","slos":["checkout-availability"],"done":false}],"expectedRevision":4}' \
+  "$NINES_URL/api/incidents/INCIDENT_ID/action-items"
+
+# Open action items for one SLO (or ?journey=ID), overdue first.
+curl -H "Authorization: Bearer $TOKEN" -H "X-Nines-Tenant: $TENANT" "$NINES_URL/api/action-items?slo=checkout-availability"
 ```
 
 ## When a postmortem is required
 
-An SLO's [error budget policy](error-budget-policy.md#require-a-postmortem) can require a postmortem when one incident consumes more than a set share of its budget. The incident then says so and why, and the SLO's budget decision lists it until a postmortem is published.
+An SLO's [error budget policy](error-budget-policy.md#require-a-postmortem) can require a postmortem when one incident consumes more than a set share of its budget. The incident then says so and why, and the SLO's budget decision lists it until the incident links a postmortem marked published.
 
-## Review an incident
+## Reviews
 
-A [reliability review](architecture.md) can be scoped to an incident. It pins the incident revision it started from, and each evidence capture saves the incident record as it is at that moment, with its timeline and impact, under a digest. The review keeps them even as the incident moves on.
+Write postmortems in the tool your team already uses, and link them here. To look back across incidents, use a [reliability review](architecture.md) of the SLO or journey: it sees every incident that touched it. Reviews scoped to a single incident can no longer be started; ones started earlier stay readable.
 
-## Coming next
+## Out of scope
 
-The incident learning work continues in these issues:
-
-- a postmortem required by the [error budget policy](error-budget-policy.md) (#86);
-- [blameless postmortems](postmortems.md) on incident reviews (#87), now available through the API;
-- CAST (#88) and STPA (#89) analyses;
-- links to runbooks, logs, traces, changes and incident tools (#90).
+Nines stays on the measurement side. It does not page, run incident command, host postmortems or run CAST or STPA analyses; use your incident and writing tools for those, and link the results here.

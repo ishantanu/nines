@@ -6,10 +6,10 @@ import {
   actionLabels,
   listOpenActionItems,
   type OpenActionItem,
-} from "@/lib/postmortems";
+} from "@/lib/incidents";
 
-// Open postmortem action items that change this SLO or journey. Shows
-// nothing when there are none, or when reviews are turned off.
+// Open incident action items that change this SLO or journey, overdue
+// first. Shows nothing when there are none, or when incidents are off.
 export function OpenActionItems({
   scope,
   slo,
@@ -20,32 +20,32 @@ export function OpenActionItems({
   journey?: string;
 }) {
   const [items, setItems] = useState<OpenActionItem[]>([]);
-  const reviewsOn = useFeature("reliability-reviews");
+  const incidentsOn = useFeature("incidents");
   useEffect(() => {
-    if (!reviewsOn) return;
+    if (!incidentsOn) return;
     const controller = new AbortController();
     listOpenActionItems(scope, { slo, journey }, controller.signal)
       .then(setItems)
       .catch(() => setItems([]));
     return () => controller.abort();
-  }, [scope, slo, journey, reviewsOn]);
-  if (!reviewsOn || !items.length) return null;
+  }, [scope, slo, journey, incidentsOn]);
+  if (!incidentsOn || !items.length) return null;
   return (
     <section
       aria-labelledby="open-action-items"
       className="rounded-md border p-3"
     >
       <h3 id="open-action-items" className="mb-2 text-sm font-medium">
-        Open action items from postmortems
+        Open action items from incidents
       </h3>
       <ul className="space-y-1 text-sm">
         {items.map((a) => (
-          <li key={a.reviewId + a.item.id}>
+          <li key={a.incidentId + a.item.id}>
             <button
               className="text-left underline-offset-2 hover:underline"
               onClick={() =>
                 navigateTo(
-                  workspacePath(scope.tenant, "investigations", a.reviewId),
+                  workspacePath(scope.tenant, "incidents", a.incidentId),
                 )
               }
             >
@@ -55,6 +55,7 @@ export function OpenActionItems({
               {actionLabels[a.item.kind]}
               {a.item.owner ? ` · ${a.item.owner}` : ""}
               {a.item.due ? ` · due ${a.item.due}` : ""}
+              {a.overdue ? " · overdue" : ""}
             </span>
           </li>
         ))}

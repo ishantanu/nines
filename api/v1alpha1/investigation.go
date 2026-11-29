@@ -6,6 +6,8 @@ import (
 )
 
 // IncidentScope is the scope kind of a review written about an incident.
+// New ones cannot be started: incidents keep their postmortem link and
+// action items, and reviews are of SLOs and journeys.
 const IncidentScope = "Incident"
 
 // Investigation is operational state, independent of declarative SLO/CUJ schemas.
@@ -33,8 +35,6 @@ type InvestigationEntry struct {
 	Actor     InvestigationActor     `json:"actor"`
 	Text      string                 `json:"text,omitempty"`
 	Evidence  *InvestigationEvidence `json:"evidence,omitempty"`
-	// Postmortem is set on postmortem entries: each is a full revision.
-	Postmortem *Postmortem `json:"postmortem,omitempty"`
 }
 type InvestigationSummary struct {
 	ID        string             `json:"id"`

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	v1 "github.com/ishantanu/nines/api/v1alpha1"
 	"github.com/ishantanu/nines/internal/model"
 	"github.com/ishantanu/nines/internal/service"
 	"github.com/ishantanu/nines/internal/tenancy"
@@ -54,16 +55,46 @@ func (a *Server) incidentGet(w http.ResponseWriter, r *http.Request) {
 	write(w, 200, v)
 }
 
-func (a *Server) incidentDeclare(w http.ResponseWriter, r *http.Request) {
+// incidentLinks sets where the response and the postmortem live.
+func (a *Server) incidentLinks(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Title string   `json:"title"`
-		SLOs  []string `json:"slos"`
+		Incident            string `json:"incident"`
+		Postmortem          string `json:"postmortem"`
+		PostmortemPublished bool   `json:"postmortemPublished"`
+		ExpectedRevision    *int64 `json:"expectedRevision"`
 	}
 	if err := decode(w, r, &req); err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	i, err := a.Service.DeclareIncident(r.Context(), incidentActor(r), req.Title, req.SLOs)
+	if req.ExpectedRevision == nil {
+		a.fail(w, r, model.Invalid("expectedRevision is required: use the incident's current revision"))
+		return
+	}
+	links := model.IncidentLinks{Incident: req.Incident, Postmortem: req.Postmortem, PostmortemPublished: req.PostmortemPublished}
+	i, err := a.Service.SaveIncidentLinks(r.Context(), r.PathValue("id"), *req.ExpectedRevision, incidentActor(r), links)
+	a.incidentAfter(w, r, i, err)
+}
+
+// incidentActionItems replaces the incident's follow-up work.
+func (a *Server) incidentActionItems(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Items            []v1.ActionItem `json:"items"`
+		ExpectedRevision *int64          `json:"expectedRevision"`
+	}
+	if err := decode(w, r, &req); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if req.ExpectedRevision == nil {
+		a.fail(w, r, model.Invalid("expectedRevision is required: use the incident's current revision"))
+		return
+	}
+	i, err := a.Service.SaveIncidentActionItems(r.Context(), r.PathValue("id"), *req.ExpectedRevision, incidentActor(r), req.Items)
+	a.incidentAfter(w, r, i, err)
+}
+
+func (a *Server) incidentAfter(w http.ResponseWriter, r *http.Request, i model.Incident, err error) {
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -76,31 +107,21 @@ func (a *Server) incidentDeclare(w http.ResponseWriter, r *http.Request) {
 	write(w, 200, v)
 }
 
-func (a *Server) incidentTransition(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		State            string `json:"state"`
-		Note             string `json:"note"`
-		ExpectedRevision *int64 `json:"expectedRevision"`
+// actionItems lists open action items for one SLO or one journey.
+func (a *Server) actionItems(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	for k := range q {
+		if (k != "slo" && k != "journey") || len(q[k]) != 1 {
+			a.fail(w, r, model.Invalid("filter by one slo or journey"))
+			return
+		}
 	}
-	if err := decode(w, r, &req); err != nil {
-		a.fail(w, r, err)
-		return
-	}
-	if req.ExpectedRevision == nil {
-		a.fail(w, r, model.Invalid("expectedRevision is required: use the incident's current revision"))
-		return
-	}
-	i, err := a.Service.TransitionIncident(r.Context(), r.PathValue("id"), *req.ExpectedRevision, req.State, incidentActor(r), req.Note)
+	items, err := a.Service.OpenActionItems(r.Context(), q.Get("slo"), q.Get("journey"))
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	v, err := a.Service.Incident(r.Context(), i.ID)
-	if err != nil {
-		a.fail(w, r, err)
-		return
-	}
-	write(w, 200, v)
+	write(w, 200, map[string]any{"items": items})
 }
 
 // alertmanagerPayload is Alertmanager's webhook body (version 4).

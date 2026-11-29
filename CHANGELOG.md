@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Incidents are now the error budget side of an incident, and Nines' scope stops there: your incident tool runs the response and hosts the postmortem (experimental, `NINES_FEATURES=incidents`). Breaking for the experimental API:
+  - Removed: declaring incidents (`POST /api/incidents`), lifecycle changes (`POST /api/incidents/{id}/transition`), postmortem authoring on reviews (`/api/investigations/{id}/postmortem`, `GET /api/postmortems`) with its hindsight check, and starting reviews scoped to one incident. Reviews and postmortem revisions saved earlier stay readable.
+  - Incidents move themselves: burning while any alert fires, recovering once all clear, closed after an hour with no alerts.
+  - Added: `POST /api/incidents/{id}/links` for links to the incident in your tool and to its postmortem, with a published flag that satisfies `postmortemAbove`; `POST /api/incidents/{id}/action-items` for SLO- and journey-linked action items. Both take `expectedRevision`. `GET /api/action-items` now lists incident action items, overdue first, under the incidents feature. An alert's URL becomes the incident link.
+  - The portal's incident page edits links and action items; SLO and journey pages show open action items from incidents.
+
 - The OpenAPI contract also covers journeys, measurement bindings, dependency maps, access, team access and telemetry connections (35 more operations); 17 stable routes remain, listed in `api/openapi/scope.yaml`. Slices and maps a response can send as `null` are declared nullable. Team access and access responses now use named types; their JSON is unchanged.
 - The OpenAPI contract now covers the SLO routes (24 operations: status, quality, customers, budget, samples, collection, history, context, journeys, integration, retirement, revisions and rules). Schemas are generated from the Go types the handlers encode, keeping human-written descriptions and bounds, and a test fails when they drift; a conformance test checks real responses against them. Inline request and response bodies now have named types; their JSON is unchanged.
 - The OpenAPI contract test now finds every route the server registers. A stable route must be documented, excluded for a stated reason, or listed as a known gap in `api/openapi/scope.yaml` (76 today, shrinking under #73), so no new stable route can ship undocumented. Experimental operations are marked `x-nines-maturity: experimental`.

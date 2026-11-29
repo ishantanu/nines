@@ -119,7 +119,7 @@ func (s *Service) IngestSignals(ctx context.Context, actor string, signals []Sig
 		lookups[n] = r
 	}
 	results := make([]SignalResult, len(signals))
-	err = st.UpdateIncidents(ctx, func(open []model.Incident) ([]model.Incident, error) {
+	err = st.UpdateIncidents(ctx, closingQuiet(now, func(open []model.Incident) ([]model.Incident, error) {
 		changed := map[string]bool{}
 		order := []string{}
 		touch := func(n int) {
@@ -163,14 +163,14 @@ func (s *Service) IngestSignals(ctx context.Context, actor string, signals []Sig
 						i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "signal_fired", Actor: actor, Message: fmt.Sprintf("The %s alert %q fired again.", toolName(sig.Source), x.Title)})
 						if i.State == model.IncidentMonitoring {
 							i.State = model.IncidentDetected
-							i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Back to detected because an alert fired again while monitoring."})
+							i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Burning again: an alert fired before the incident closed."})
 						}
 					} else {
 						x.ClearedAt = &now
 						i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "signal_cleared", Actor: actor, Message: fmt.Sprintf("The %s alert %q resolved.", toolName(sig.Source), x.Title)})
 						if !i.Firing() && (i.State == model.IncidentDetected || i.State == model.IncidentMitigated) {
 							i.State = model.IncidentMonitoring
-							i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Monitoring because every alert has cleared. Resolve the incident once the service is stable."})
+							i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Recovering: every alert has cleared. The incident closes once they stay clear for an hour."})
 						}
 					}
 					touch(found)
@@ -226,6 +226,9 @@ func (s *Service) IngestSignals(ctx context.Context, actor string, signals []Sig
 				i.Journeys = []model.IncidentJourney{}
 			}
 			i.Timeline = []model.IncidentEvent{{Time: started, Kind: "opened", Actor: actor, Message: fmt.Sprintf("Opened by the %s alert %q.", toolName(sig.Source), sig.Title)}}
+			// The alert's link is where the response lives.
+			i.Links.Incident = entry.URL
+			i.EnsureStandingItem()
 			open = append(open, i)
 			touch(len(open) - 1)
 			results[n] = SignalResult{Key: sig.Key, Outcome: "opened", Incident: i.ID}
@@ -240,6 +243,6 @@ func (s *Service) IngestSignals(ctx context.Context, actor string, signals []Sig
 			}
 		}
 		return writes, nil
-	})
+	}))
 	return results, err
 }

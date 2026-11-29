@@ -1445,10 +1445,7 @@ function TenantWorkspace({
                           key={scope.tenant}
                           scope={scope}
                           objectives={objectives}
-                          reviewsOn={featureOn(
-                            enabledFeatures,
-                            "reliability-reviews",
-                          )}
+                          journeys={journeys}
                           onDefineSLO={() =>
                             navigate(
                               featureOn(enabledFeatures, "create-from-goal")

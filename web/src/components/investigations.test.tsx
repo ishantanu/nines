@@ -154,7 +154,7 @@ test("an incident review's evidence shows the captured incident, unknowns includ
     <InvestigationEvidenceView entry={entry} />,
   );
   expect(html).toContain("Checkout errors");
-  expect(html).toContain("Monitoring at revision 2");
+  expect(html).toContain("Recovering at revision 2");
   expect(html).toContain("At least 412");
   expect(html).toContain("1 of 26 intervals during the incident have no data");
 });

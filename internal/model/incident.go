@@ -3,21 +3,33 @@ package model
 import (
 	"strings"
 	"time"
+
+	"github.com/ishantanu/nines/api/v1alpha1"
 )
 
-// Incident states follow the response lifecycle in Site Reliability
-// Engineering (2nd edition, chapters 10-12).
+// Incident states. Nines keeps an error-budget ledger, not an incident
+// response process: the incident tool runs the response. An incident is
+// burning while any alert fires (detected), recovering once all have cleared
+// (monitoring), and closed when every alert has stayed clear for
+// IncidentQuietPeriod (resolved). An alert that fires again before then
+// continues the same incident.
 const (
 	IncidentDetected   = "detected"
-	IncidentMitigated  = "mitigated"
 	IncidentMonitoring = "monitoring"
 	IncidentResolved   = "resolved"
+	// IncidentMitigated is kept to read incidents recorded before the
+	// lifecycle became automatic.
+	IncidentMitigated = "mitigated"
 )
 
-// Incident is a record of user-visible reliability loss. Nines fills in what
-// it already knows (alerts, affected SLOs and journeys, revisions in force);
-// responders move it through the lifecycle. Impact is computed on read from
-// stored samples, never stored, so it always uses the current arithmetic.
+// IncidentQuietPeriod is how long every alert must stay clear before an
+// incident closes.
+const IncidentQuietPeriod = time.Hour
+
+// Incident is one entry in the error-budget ledger: a span of user-visible
+// reliability loss, the SLOs and journeys it hit and the revisions in force.
+// Impact is computed on read from stored samples, never stored, so it always
+// uses the current arithmetic.
 type Incident struct {
 	ID       string `json:"id"`
 	Revision int64  `json:"revision"`
@@ -36,16 +48,21 @@ type Incident struct {
 	Signals  []IncidentSignal  `json:"signals,omitempty"`
 	Journeys []IncidentJourney `json:"journeys"`
 	Timeline []IncidentEvent   `json:"timeline"`
-	// Postmortem is the review holding the incident's postmortem, once one is
-	// saved; Published once it has been published.
-	Postmortem *IncidentPostmortem `json:"postmortem,omitempty"`
+	// Links point to the incident and its postmortem in the team's own tools.
+	Links IncidentLinks `json:"links"`
+	// ActionItems are the follow-up work that changes SLOs and journeys.
+	ActionItems []v1alpha1.ActionItem `json:"actionItems"`
 }
 
-// IncidentPostmortem links an incident to the review with its postmortem.
-type IncidentPostmortem struct {
-	ReviewID  string    `json:"reviewId"`
-	Published bool      `json:"published"`
-	SavedAt   time.Time `json:"savedAt"`
+// IncidentLinks point to where the response and its postmortem live.
+type IncidentLinks struct {
+	// Incident is the incident in the team's incident tool.
+	Incident string `json:"incident,omitempty"`
+	// Postmortem is the postmortem in the team's own tool.
+	Postmortem string `json:"postmortem,omitempty"`
+	// PostmortemPublished satisfies an error budget policy's postmortem
+	// requirement.
+	PostmortemPublished bool `json:"postmortemPublished,omitempty"`
 }
 
 // IncidentSLO is an affected SLO with the definition revision in force when
@@ -129,45 +146,44 @@ func (i Incident) DetectedBySLO() bool {
 	return false
 }
 
-// incidentTransitions are the states a person may move an incident to.
-// Monitoring is also entered automatically when every alert clears, and
-// detected again when one fires.
-var incidentTransitions = map[string][]string{
-	IncidentDetected:   {IncidentMitigated, IncidentMonitoring, IncidentResolved},
-	IncidentMitigated:  {IncidentDetected, IncidentMonitoring, IncidentResolved},
-	IncidentMonitoring: {IncidentDetected, IncidentMitigated, IncidentResolved},
+// CloseIfQuiet closes an incident whose alerts have all stayed clear for
+// IncidentQuietPeriod, and reports whether it did.
+func (i *Incident) CloseIfQuiet(now time.Time) bool {
+	if i.State == IncidentResolved || i.Firing() {
+		return false
+	}
+	last := i.OpenedAt
+	for _, s := range i.SLOs {
+		if s.ClearedAt != nil && s.ClearedAt.After(last) {
+			last = *s.ClearedAt
+		}
+	}
+	for _, s := range i.Signals {
+		if s.ClearedAt != nil && s.ClearedAt.After(last) {
+			last = *s.ClearedAt
+		}
+	}
+	if now.Sub(last) < IncidentQuietPeriod {
+		return false
+	}
+	i.State = IncidentResolved
+	i.ResolvedAt = &now
+	i.Timeline = append(i.Timeline, IncidentEvent{Time: now, Kind: "closed", Message: "Closed: every alert stayed clear for an hour."})
+	return true
 }
 
-// Transition moves an incident to a new state as a person's decision.
-func (i *Incident) Transition(state, actor, note string, at time.Time) error {
-	allowed := false
-	for _, s := range incidentTransitions[i.State] {
-		allowed = allowed || s == state
+// EnsureStandingItem keeps the action item to define an SLO on an incident
+// no SLO detected. It can be marked done, never removed.
+func (i *Incident) EnsureStandingItem() {
+	if i.DetectedBySLO() {
+		return
 	}
-	if !allowed {
-		return Invalid("an incident in state %s cannot move to %s", i.State, state)
-	}
-	if strings.TrimSpace(actor) == "" {
-		return Invalid("a state change needs an actor")
-	}
-	if len(note) > 2000 {
-		return Invalid("note must be at most 2000 characters")
-	}
-	message := "State changed from " + i.State + " to " + state + "."
-	if note = strings.TrimSpace(note); note != "" {
-		message += " " + note
-	}
-	i.State = state
-	switch state {
-	case IncidentMitigated:
-		if i.MitigatedAt == nil {
-			i.MitigatedAt = &at
+	for _, a := range i.ActionItems {
+		if a.ID == v1alpha1.DefineSLOAction {
+			return
 		}
-	case IncidentResolved:
-		i.ResolvedAt = &at
 	}
-	i.Timeline = append(i.Timeline, IncidentEvent{Time: at, Kind: "state_changed", Actor: actor, Message: message})
-	return nil
+	i.ActionItems = append(i.ActionItems, v1alpha1.ActionItem{ID: v1alpha1.DefineSLOAction, Title: "Define an SLO that would have detected this incident", Kind: v1alpha1.ActionDetect})
 }
 
 // ValidateIncidentTitle bounds a declared incident's title.

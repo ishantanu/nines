@@ -1,39 +1,35 @@
 import { useEffect, useState } from "react";
-import { FileText, Plus, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { canEdit, message, type Objective, type RequestScope } from "@/lib/api";
+  canEdit,
+  message,
+  type Journey,
+  type Objective,
+  type RequestScope,
+} from "@/lib/api";
 import {
   badEventsText,
   budgetText,
-  declareIncident,
   detectionLag,
   formatTime,
   listIncidents,
   openedBy,
-  toolName,
-  nextStates,
+  saveActionItems,
+  saveIncidentLinks,
   stateLabels,
-  transitionIncident,
+  toolName,
   worstImpact,
+  type ActionItem,
   type Incident,
+  type IncidentLinks,
   type IncidentState,
 } from "@/lib/incidents";
-import { createInvestigation, findIncidentReview } from "@/lib/investigations";
-import { navigateTo, useResourceRoute, workspacePath } from "@/lib/navigation";
+import { useResourceRoute } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import { IncidentPostmortems } from "./incident-postmortems";
+import { ActionItemsEditor, IncidentLinksEditor } from "./incident-record";
 
 function StateBadge({ state }: { state: IncidentState }) {
   return (
@@ -54,27 +50,25 @@ function StateBadge({ state }: { state: IncidentState }) {
 export function IncidentDetail({
   incident,
   objectives,
+  journeys = [],
   writable,
   busy,
-  onTransition,
-  onReview,
-  reviewsOn = true,
+  onSaveLinks,
+  onSaveActionItems,
   onDefineSLO,
   onSLO,
   onJourney,
-  scope,
 }: {
   incident: Incident;
   objectives: Objective[];
+  journeys?: Journey[];
   writable: boolean;
   busy: boolean;
-  onTransition: (state: IncidentState) => void;
-  onReview: () => void;
-  reviewsOn?: boolean;
+  onSaveLinks: (links: IncidentLinks) => void;
+  onSaveActionItems: (items: ActionItem[]) => void;
   onDefineSLO?: () => void;
   onSLO: (id: string) => void;
   onJourney: (id: string) => void;
-  scope?: RequestScope;
 }) {
   const name = (id: string) =>
     objectives.find((o) => o.slo.id === id)?.slo.name || id;
@@ -90,30 +84,6 @@ export function IncidentDetail({
             {openedBy(incident)} · {formatTime(incident.openedAt)} · revision{" "}
             {incident.revision}
           </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {nextStates[incident.state].map((s) => (
-            <Button
-              key={s}
-              size="sm"
-              variant={s === "resolved" ? "default" : "outline"}
-              disabled={!writable || busy}
-              onClick={() => onTransition(s)}
-            >
-              Mark {stateLabels[s].toLowerCase()}
-            </Button>
-          ))}
-          {reviewsOn ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={onReview}
-            >
-              <FileText className="size-4" />
-              Start review
-            </Button>
-          ) : null}
         </div>
       </div>
 
@@ -146,6 +116,13 @@ export function IncidentDetail({
           requirement={incident.postmortemRequirement}
         />
       ) : null}
+
+      <IncidentLinksEditor
+        incident={incident}
+        writable={writable}
+        busy={busy}
+        onSave={onSaveLinks}
+      />
 
       {incident.signals?.length ? (
         <section aria-labelledby="incident-signals">
@@ -290,9 +267,14 @@ export function IncidentDetail({
         )}
       </section>
 
-      {reviewsOn && scope ? (
-        <IncidentPostmortems scope={scope} incident={incident.id} />
-      ) : null}
+      <ActionItemsEditor
+        incident={incident}
+        objectives={objectives}
+        journeys={journeys}
+        writable={writable}
+        busy={busy}
+        onSave={onSaveActionItems}
+      />
 
       <section aria-labelledby="incident-timeline">
         <h3 id="incident-timeline" className="mb-2 text-sm font-medium">
@@ -317,14 +299,14 @@ export function IncidentDetail({
 export function Incidents({
   scope,
   objectives,
-  reviewsOn,
+  journeys = [],
   onDefineSLO,
   onSLO,
   onJourney,
 }: {
   scope: RequestScope;
   objectives: Objective[];
-  reviewsOn: boolean;
+  journeys?: Journey[];
   onDefineSLO?: () => void;
   onSLO: (id: string) => void;
   onJourney: (id: string) => void;
@@ -334,11 +316,6 @@ export function Incidents({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [declaring, setDeclaring] = useState(false);
-  const [title, setTitle] = useState("");
-  const [chosen, setChosen] = useState<string[]>([]);
-  const [transition, setTransition] = useState<IncidentState | null>(null);
-  const [note, setNote] = useState("");
   const writable = canEdit(scope);
   const current = items.find((i) => i.id === selected) ?? items[0];
 
@@ -380,43 +357,13 @@ export function Incidents({
     }
   }
 
-  async function startReview(incident: Incident) {
-    setBusy(true);
-    setError("");
-    try {
-      // One review per incident: open the existing one rather than start a
-      // second.
-      const existing = await findIncidentReview(scope, incident.id);
-      if (existing) {
-        navigateTo(workspacePath(scope.tenant, "investigations", existing));
-        return;
-      }
-      const review = await createInvestigation(scope, {
-        id: crypto.randomUUID(),
-        title: `Review: ${incident.title}`.slice(0, 160),
-        scope: {
-          kind: "Incident",
-          resourceId: incident.id,
-          expectedRevision: incident.revision,
-          at: new Date(Math.floor(Date.now() / 1000) * 1000 - 1000)
-            .toISOString()
-            .replace(".000Z", "Z"),
-        },
-      });
-      navigateTo(workspacePath(scope.tenant, "investigations", review.id));
-    } catch (e) {
-      setError(message(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
           Critical burn alerts and paging alerts from your other tools open
-          incidents. Nines does not page anyone; keep your response tools.
+          incidents here, and they close after an hour without alerts. Your
+          incident tool runs the response; Nines keeps the error budget side.
         </p>
         <div className="flex gap-2">
           <Button
@@ -427,17 +374,6 @@ export function Incidents({
             aria-label="Reload incidents"
           >
             <RefreshCw className="size-4" />
-          </Button>
-          <Button
-            disabled={!writable || busy}
-            onClick={() => {
-              setTitle("");
-              setChosen([]);
-              setDeclaring(true);
-            }}
-          >
-            <Plus className="size-4" />
-            Declare incident
           </Button>
         </div>
       </div>
@@ -483,8 +419,8 @@ export function Incidents({
               </p>
             ) : !items.length ? (
               <p className="p-3 text-sm text-muted-foreground">
-                No incidents. A critical burn alert opens one, or declare one
-                yourself.
+                No incidents. A critical burn alert, or a paging alert sent from
+                your incident tool, opens one.
               </p>
             ) : null}
           </div>
@@ -496,142 +432,20 @@ export function Incidents({
               objectives={objectives}
               writable={writable}
               busy={busy}
-              onTransition={(s) => {
-                setNote("");
-                setTransition(s);
-              }}
-              onReview={() => void startReview(current)}
-              reviewsOn={reviewsOn}
+              journeys={journeys}
+              onSaveLinks={(links) =>
+                void act(() => saveIncidentLinks(scope, current, links))
+              }
+              onSaveActionItems={(next) =>
+                void act(() => saveActionItems(scope, current, next))
+              }
               onDefineSLO={onDefineSLO}
-              scope={scope}
               onSLO={onSLO}
               onJourney={onJourney}
             />
           </Card>
         ) : null}
       </div>
-
-      <Dialog open={declaring} onOpenChange={setDeclaring}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Declare an incident</DialogTitle>
-            <DialogDescription>
-              Declaring early carries no penalty. Alerts on the SLOs you choose
-              join this incident instead of opening another.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="space-y-4"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (
-                await act(() => declareIncident(scope, { title, slos: chosen }))
-              )
-                setDeclaring(false);
-            }}
-          >
-            <div className="space-y-2">
-              <Label htmlFor="incident-title">
-                What users are experiencing
-              </Label>
-              <Input
-                id="incident-title"
-                value={title}
-                maxLength={200}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-              />
-            </div>
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">Affected SLOs</legend>
-              <div className="max-h-48 space-y-1 overflow-y-auto">
-                {objectives.map((o) => (
-                  <label
-                    key={o.slo.id}
-                    className="flex items-center gap-2 text-sm"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={chosen.includes(o.slo.id)}
-                      onChange={(e) =>
-                        setChosen((prev) =>
-                          e.target.checked
-                            ? [...prev, o.slo.id]
-                            : prev.filter((id) => id !== o.slo.id),
-                        )
-                      }
-                    />
-                    {o.slo.name || o.slo.id}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div className="dialog-actions">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setDeclaring(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={busy || !title.trim()}>
-                Declare
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={transition !== null}
-        onOpenChange={(o) => !o && setTransition(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              Mark {transition ? stateLabels[transition].toLowerCase() : ""}
-            </DialogTitle>
-            <DialogDescription>
-              Say what changed. The note goes on the timeline with your name.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="space-y-4"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!current || !transition) return;
-              if (
-                await act(() =>
-                  transitionIncident(scope, current, transition, note),
-                )
-              )
-                setTransition(null);
-            }}
-          >
-            <div className="space-y-2">
-              <Label htmlFor="incident-note">Note</Label>
-              <Textarea
-                id="incident-note"
-                value={note}
-                maxLength={2000}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </div>
-            <div className="dialog-actions">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setTransition(null)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={busy}>
-                Save
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

@@ -37,6 +37,35 @@ export type IncidentImpact = {
   coverage: number;
   reason?: string;
 };
+export type ActionKind = "prevent" | "detect" | "mitigate";
+export type ActionItem = {
+  id: string;
+  title: string;
+  owner: string;
+  due?: string;
+  kind: ActionKind;
+  slos?: string[];
+  journeys?: string[];
+  done: boolean;
+};
+export type OpenActionItem = {
+  incidentId: string;
+  incidentTitle: string;
+  overdue: boolean;
+  item: ActionItem;
+};
+// Kept on an incident no SLO detected until the SLO exists.
+export const DEFINE_SLO_ACTION = "define-slo";
+export const actionLabels: Record<ActionKind, string> = {
+  prevent: "Prevent",
+  detect: "Detect",
+  mitigate: "Mitigate",
+};
+export type IncidentLinks = {
+  incident?: string;
+  postmortem?: string;
+  postmortemPublished?: boolean;
+};
 export type Incident = {
   id: string;
   revision: number;
@@ -53,6 +82,8 @@ export type Incident = {
   journeys: { id: string; revision: number }[];
   timeline: IncidentEvent[];
   impact: IncidentImpact[];
+  links: IncidentLinks;
+  actionItems: ActionItem[];
   postmortemRequirement?: {
     required: boolean;
     reasons: { sloId: string; consumed: number; threshold: number }[];
@@ -61,19 +92,14 @@ export type Incident = {
   };
 };
 
+// Nines closes incidents itself: burning while any alert fires, recovering
+// once all clear, closed after they stay clear for an hour. "mitigated" is
+// only on incidents recorded before that.
 export const stateLabels: Record<IncidentState, string> = {
-  detected: "Detected",
+  detected: "Burning",
   mitigated: "Mitigated",
-  monitoring: "Monitoring",
-  resolved: "Resolved",
-};
-
-// The states a responder may move an incident to, as the server allows.
-export const nextStates: Record<IncidentState, IncidentState[]> = {
-  detected: ["mitigated", "monitoring", "resolved"],
-  mitigated: ["detected", "monitoring", "resolved"],
-  monitoring: ["detected", "mitigated", "resolved"],
-  resolved: [],
+  monitoring: "Recovering",
+  resolved: "Closed",
 };
 
 export function listIncidents(scope: RequestScope, signal?: AbortSignal) {
@@ -84,33 +110,47 @@ export function listIncidents(scope: RequestScope, signal?: AbortSignal) {
 export function readIncident(scope: RequestScope, id: string) {
   return api<Incident>(`/api/incidents/${encodeURIComponent(id)}`, scope);
 }
-export function declareIncident(
-  scope: RequestScope,
-  input: { title: string; slos: string[] },
-) {
-  return api<Incident>("/api/incidents", scope, {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-}
-export function transitionIncident(
+export function saveIncidentLinks(
   scope: RequestScope,
   incident: Incident,
-  state: IncidentState,
-  note: string,
+  links: IncidentLinks,
 ) {
   return api<Incident>(
-    `/api/incidents/${encodeURIComponent(incident.id)}/transition`,
+    `/api/incidents/${encodeURIComponent(incident.id)}/links`,
     scope,
     {
       method: "POST",
-      body: JSON.stringify({
-        state,
-        note,
-        expectedRevision: incident.revision,
-      }),
+      body: JSON.stringify({ ...links, expectedRevision: incident.revision }),
     },
   );
+}
+export function saveActionItems(
+  scope: RequestScope,
+  incident: Incident,
+  items: ActionItem[],
+) {
+  return api<Incident>(
+    `/api/incidents/${encodeURIComponent(incident.id)}/action-items`,
+    scope,
+    {
+      method: "POST",
+      body: JSON.stringify({ items, expectedRevision: incident.revision }),
+    },
+  );
+}
+export function listOpenActionItems(
+  scope: RequestScope,
+  filter: { slo?: string; journey?: string },
+  signal?: AbortSignal,
+) {
+  const q = filter.slo
+    ? `?slo=${encodeURIComponent(filter.slo)}`
+    : filter.journey
+      ? `?journey=${encodeURIComponent(filter.journey)}`
+      : "";
+  return api<{ items: OpenActionItem[] }>(`/api/action-items${q}`, scope, {
+    signal,
+  }).then((r) => r.items);
 }
 
 const count = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
