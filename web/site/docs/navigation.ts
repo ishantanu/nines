@@ -131,12 +131,7 @@ export const docGroups: DocGroup[] = [
       page(
         "incidents",
         "Incident records",
-        "Open incidents from critical burn alerts with their error budget impact, affected journeys and revisions.",
-      ),
-      page(
-        "postmortems",
-        "Blameless postmortems",
-        "Write postmortems from incident records: contributing causes, lessons and tracked action items.",
+        "The error budget side of incidents: impact, affected journeys, postmortem links and SLO action items.",
       ),
       page(
         "slo-retirement",

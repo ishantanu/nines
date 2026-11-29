@@ -134,6 +134,9 @@ func (s *Service) Create(ctx context.Context, in v1.CreateInvestigation) (v1.Inv
 	if !identifier.MatchString(in.ID) || !identifier.MatchString(in.Scope.ResourceID) || !validText(in.Title, 160) || in.Scope.ExpectedRevision < 1 || in.Scope.At.IsZero() || in.Scope.At.Nanosecond() != 0 || in.Scope.At.After(s.Platform.Now()) || in.Scope.At.Before(s.Platform.Now().Add(-31*24*time.Hour)) {
 		return v1.Investigation{}, model.Invalid("provide valid IDs/title, a positive revision and an explicit whole-second evidence cutoff within the last 31 days")
 	}
+	if in.Scope.Kind == v1.IncidentScope {
+		return v1.Investigation{}, model.Invalid("reviews are of SLOs and journeys; link an incident's postmortem and action items on the incident itself")
+	}
 	in.Scope.At = in.Scope.At.UTC()
 	if old, err := s.Repository.Read(ctx, in.ID); err == nil {
 		candidate := v1.Investigation{Tenant: s.Platform.TenantID, InvestigationSummary: v1.InvestigationSummary{Title: in.Title, Scope: in.Scope, CreatedBy: actor}}

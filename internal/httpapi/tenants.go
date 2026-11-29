@@ -652,13 +652,9 @@ func allowed(role string, r *http.Request) bool {
 		return true
 	}
 	if role == "editor" {
-		// Declaring an incident and moving it through the lifecycle are
-		// responders' decisions, not an agent's.
-		if r.URL.Path == "/api/incidents" || r.URL.Path == "/api/incidents/alerts" || strings.HasPrefix(r.URL.Path, "/api/incidents/") && strings.HasSuffix(r.URL.Path, "/transition") {
-			return true
-		}
-		// People write postmortems; agents can help in review messages.
-		if strings.HasPrefix(r.URL.Path, "/api/investigations/") && strings.HasSuffix(r.URL.Path, "/postmortem") {
+		// Alert intake, and the links and action items people keep on an
+		// incident, are responders' records, not an agent's.
+		if r.URL.Path == "/api/incidents/alerts" || strings.HasPrefix(r.URL.Path, "/api/incidents/") && (strings.HasSuffix(r.URL.Path, "/links") || strings.HasSuffix(r.URL.Path, "/action-items")) {
 			return true
 		}
 		if r.URL.Path == "/api/resources/apply" || r.URL.Path == "/api/slos" || r.URL.Path == "/api/journeys/apply" || r.URL.Path == "/api/gitops/proposals" {

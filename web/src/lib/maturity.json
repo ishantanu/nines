@@ -150,7 +150,7 @@
       "level": "experimental",
       "docs": "architecture",
       "page": "investigations",
-      "remaining": "Settle the review schema and its link to incidents and postmortems.",
+      "remaining": "Settle the review schema, and add periodic SLO and journey reviews (#104).",
       "gated": true
     },
     {
@@ -159,7 +159,7 @@
       "level": "experimental",
       "docs": "incidents",
       "page": "incidents",
-      "remaining": "Portal pages, postmortems and links to incident tools (#86-#90), and acceptance with a real incident workflow.",
+      "remaining": "Acceptance with a real incident tool sending alerts and linking postmortems.",
       "gated": true
     },
     {

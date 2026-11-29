@@ -3,7 +3,7 @@ import {
   badEventsText,
   budgetText,
   detectionLag,
-  nextStates,
+  stateLabels,
   worstImpact,
   type Incident,
   type IncidentImpact,
@@ -65,7 +65,8 @@ test("detection lag compares the alert with when impact started", () => {
   expect(detectionLag(slo, impact({}))).toBeNull();
 });
 
-test("resolved incidents offer no further transitions", () => {
-  expect(nextStates.resolved).toEqual([]);
-  expect(nextStates.detected).toContain("mitigated");
+test("states read as the budget sees them", () => {
+  expect(stateLabels.detected).toBe("Burning");
+  expect(stateLabels.monitoring).toBe("Recovering");
+  expect(stateLabels.resolved).toBe("Closed");
 });

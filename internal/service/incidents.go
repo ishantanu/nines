@@ -163,7 +163,7 @@ func (s *Service) ReconcileIncidents(ctx context.Context, id string) error {
 		return err
 	}
 	now := s.incidentNow()
-	return st.UpdateIncidents(ctx, func(open []model.Incident) ([]model.Incident, error) {
+	return st.UpdateIncidents(ctx, closingQuiet(now, func(open []model.Incident) ([]model.Incident, error) {
 		for _, i := range open {
 			if !i.HasSLO(id) {
 				continue
@@ -179,14 +179,14 @@ func (s *Service) ReconcileIncidents(ctx context.Context, id string) error {
 					i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "alert_fired", SLOID: id, Message: fmt.Sprintf("The critical burn alert on %s fired again.", id)})
 					if i.State == model.IncidentMonitoring {
 						i.State = model.IncidentDetected
-						i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Back to detected because an alert fired again while monitoring."})
+						i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Burning again: an alert fired before the incident closed."})
 					}
 				} else {
 					entry.ClearedAt = &now
 					i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "alert_cleared", SLOID: id, Message: fmt.Sprintf("The critical burn alert on %s cleared.", id)})
 					if !i.Firing() && (i.State == model.IncidentDetected || i.State == model.IncidentMitigated) {
 						i.State = model.IncidentMonitoring
-						i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Monitoring because every critical burn alert has cleared. Resolve the incident once the service is stable."})
+						i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Recovering: every alert has cleared. The incident closes once they stay clear for an hour."})
 					}
 				}
 				i.Revision++
@@ -221,80 +221,28 @@ func (s *Service) ReconcileIncidents(ctx context.Context, id string) error {
 		i := model.Incident{ID: model.NewID(), Revision: 1, Title: name + " is burning its error budget", Source: "alert", State: model.IncidentDetected, OpenedAt: opened, SLOs: []model.IncidentSLO{entry}, Journeys: journeys}
 		i.Timeline = []model.IncidentEvent{{Time: opened, Kind: "opened", SLOID: id, Message: fmt.Sprintf("Opened by the critical burn alert on %s.", id)}}
 		return []model.Incident{i}, nil
-	})
+	}))
 }
 
-// DeclareIncident records an incident a person declares, optionally for some
-// SLOs. Declaring early carries no penalty: alerts on those SLOs join it.
-func (s *Service) DeclareIncident(ctx context.Context, actor, title string, sloIDs []string) (model.Incident, error) {
-	st, err := s.incidents()
-	if err != nil {
-		return model.Incident{}, err
-	}
-	if err = model.ValidateIncidentTitle(title); err != nil {
-		return model.Incident{}, err
-	}
-	if actor == "" || len(sloIDs) > 50 {
-		return model.Incident{}, model.Invalid("declare an incident as a known person, for at most 50 SLOs")
-	}
-	now := s.incidentNow()
-	i := model.Incident{ID: model.NewID(), Revision: 1, Title: title, Source: "manual", State: model.IncidentDetected, DeclaredBy: actor, OpenedAt: now, SLOs: []model.IncidentSLO{}, Journeys: []model.IncidentJourney{}}
-	for _, id := range sloIDs {
-		if i.HasSLO(id) {
-			continue
-		}
-		r, err := s.Store.Read(ctx, id)
-		if err != nil {
-			return model.Incident{}, err
-		}
-		firing, since, policy := criticalFiring(r)
-		i.SLOs = append(i.SLOs, model.IncidentSLO{ID: id, ConfigRevision: model.ConfigRevision(r.SLO), Policy: policy, FiringSince: since, Firing: firing})
-		journeys, err := s.journeysFor(ctx, id)
-		if err != nil {
-			return model.Incident{}, err
-		}
-		addJourneys(&i, journeys)
-	}
-	i.Timeline = []model.IncidentEvent{{Time: now, Kind: "opened", Actor: actor, Message: "Declared by " + actor + "."}}
-	err = st.UpdateIncidents(ctx, func([]model.Incident) ([]model.Incident, error) { return []model.Incident{i}, nil })
-	return i, err
-}
-
-// TransitionIncident moves an incident through the lifecycle at an expected
-// revision, so two responders cannot overwrite each other's decision.
-func (s *Service) TransitionIncident(ctx context.Context, id string, expected int64, state, actor, note string) (model.Incident, error) {
-	st, err := s.incidents()
-	if err != nil {
-		return model.Incident{}, err
-	}
-	var out model.Incident
-	found := false
-	err = st.UpdateIncidents(ctx, func(open []model.Incident) ([]model.Incident, error) {
+// closingQuiet closes the open incidents whose alerts have all stayed clear
+// for the quiet period, then lets change see only the ones still open.
+func closingQuiet(now time.Time, change func(open []model.Incident) ([]model.Incident, error)) func([]model.Incident) ([]model.Incident, error) {
+	return func(open []model.Incident) ([]model.Incident, error) {
+		closed, still := []model.Incident{}, []model.Incident{}
 		for _, i := range open {
-			if i.ID != id {
-				continue
+			if i.CloseIfQuiet(now) {
+				i.Revision++
+				closed = append(closed, i)
+			} else {
+				still = append(still, i)
 			}
-			if i.Revision != expected {
-				return nil, model.ErrRevisionConflict
-			}
-			if err := i.Transition(state, actor, note, s.incidentNow()); err != nil {
-				return nil, err
-			}
-			i.Revision++
-			out, found = i, true
-			return []model.Incident{i}, nil
 		}
-		return nil, nil
-	})
-	if err != nil || found {
-		return out, err
+		changed, err := change(still)
+		if err != nil {
+			return nil, err
+		}
+		return append(closed, changed...), nil
 	}
-	// Not open: tell a resolved incident from a missing one, outside the
-	// store's transaction.
-	if _, err = st.Incident(ctx, id); err == nil {
-		return out, model.Invalid("the incident is resolved; declare a new one")
-	}
-	return out, err
 }
 
 // Incident returns one incident with its impact.
@@ -331,6 +279,10 @@ func (s *Service) ListIncidents(ctx context.Context, limit int) ([]IncidentView,
 }
 
 func (s *Service) incidentView(ctx context.Context, i model.Incident) IncidentView {
+	i.EnsureStandingItem()
+	if i.ActionItems == nil {
+		i.ActionItems = []v1.ActionItem{}
+	}
 	view := IncidentView{Incident: i, DetectedBySLO: i.DetectedBySLO(), Impact: []IncidentImpact{}}
 	for _, entry := range i.SLOs {
 		view.Impact = append(view.Impact, s.incidentImpact(ctx, entry, i.OpenedAt, impactEnd(i, entry, s.incidentNow())))
@@ -462,9 +414,7 @@ func (s *Service) postmortemRequirement(ctx context.Context, i model.Incident, i
 		}
 		if req == nil {
 			req = &PostmortemRequirement{Reasons: []PostmortemReason{}}
-			if i.Postmortem != nil {
-				req.Published = i.Postmortem.Published
-			}
+			req.Published = i.Links.PostmortemPublished
 		}
 		consumed := impacts[n].BudgetConsumedFraction
 		switch {
@@ -482,24 +432,6 @@ func (s *Service) postmortemRequirement(ctx context.Context, i model.Incident, i
 	return req
 }
 
-// RecordPostmortem links an incident to the review holding its postmortem.
-// Once published it stays published.
-func (s *Service) RecordPostmortem(ctx context.Context, incident, review string, published bool) error {
-	st, err := s.incidents()
-	if err != nil {
-		return err
-	}
-	return st.UpdateIncident(ctx, incident, func(i *model.Incident) error {
-		was := i.Postmortem != nil && i.Postmortem.Published
-		i.Postmortem = &model.IncidentPostmortem{ReviewID: review, Published: published || was, SavedAt: s.incidentNow()}
-		if published && !was {
-			i.Timeline = append(i.Timeline, model.IncidentEvent{Time: s.incidentNow(), Kind: "postmortem_published", Message: "The postmortem was published."})
-		}
-		i.Revision++
-		return nil
-	})
-}
-
 // RequiredPostmortems lists recent incidents on an SLO that need a published
 // postmortem, for the SLO's budget decision.
 func (s *Service) RequiredPostmortems(ctx context.Context, slo string) ([]v1.RequiredPostmortem, error) {
@@ -513,7 +445,7 @@ func (s *Service) RequiredPostmortems(ctx context.Context, slo string) ([]v1.Req
 	}
 	out := []v1.RequiredPostmortem{}
 	for _, i := range list {
-		if !i.HasSLO(slo) || i.Postmortem != nil && i.Postmortem.Published {
+		if !i.HasSLO(slo) || i.Links.PostmortemPublished {
 			continue
 		}
 		v := s.incidentView(ctx, i)

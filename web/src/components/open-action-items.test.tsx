@@ -7,8 +7,8 @@ import { createTenantSession } from "@/lib/api";
 import { FeaturesProvider } from "@/lib/features";
 
 const calls = vi.hoisted(() => ({ list: vi.fn() }));
-vi.mock("@/lib/postmortems", async (original) => ({
-  ...(await original<typeof import("@/lib/postmortems")>()),
+vi.mock("@/lib/incidents", async (original) => ({
+  ...(await original<typeof import("@/lib/incidents")>()),
   listOpenActionItems: calls.list,
 }));
 
@@ -39,9 +39,9 @@ async function show(features: string[]) {
 test("open action items show on the SLO they change", async () => {
   calls.list.mockResolvedValue([
     {
-      reviewId: "review-1",
-      reviewTitle: "Review",
       incidentId: "i1",
+      incidentTitle: "Replica fell behind",
+      overdue: true,
       item: {
         id: "a1",
         title: "Page on replication lag",
@@ -52,19 +52,21 @@ test("open action items show on the SLO they change", async () => {
       },
     },
   ]);
-  await show(["reliability-reviews"]);
+  await show(["incidents"]);
   expect(calls.list).toHaveBeenCalledWith(
     scope,
     { slo: "checkout", journey: undefined },
     expect.anything(),
   );
   expect(host.textContent).toContain("Page on replication lag");
-  expect(host.textContent).toContain("Detect · db-team · due 2026-12-15");
+  expect(host.textContent).toContain(
+    "Detect · db-team · due 2026-12-15 · overdue",
+  );
 });
 
-test("nothing shows without items, or with reviews turned off", async () => {
+test("nothing shows without items, or with incidents turned off", async () => {
   calls.list.mockResolvedValue([]);
-  await show(["reliability-reviews"]);
+  await show(["incidents"]);
   expect(host.textContent).toBe("");
   await show([]);
   expect(host.textContent).toBe("");

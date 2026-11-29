@@ -82,6 +82,17 @@ func (f *incidentFixture) alert(id, policy string, firing bool) {
 	}
 }
 
+// open opens an incident from a page that names the SLO, and returns it.
+func (f *incidentFixture) open(slo string) service.IncidentView {
+	f.t.Helper()
+	sig := page("P-"+slo, true)
+	sig.SLOs = []string{slo}
+	if _, err := f.svc.IngestSignals(context.Background(), "pagerduty", []service.Signal{sig}); err != nil {
+		f.t.Fatal(err)
+	}
+	return f.incidents()[0]
+}
+
 func (f *incidentFixture) incidents() []service.IncidentView {
 	f.t.Helper()
 	list, err := f.svc.ListIncidents(context.Background(), 50)
@@ -160,61 +171,76 @@ func TestFlappingAlertStaysOneIncident(t *testing.T) {
 	if len(list) != 1 || list[0].Revision != 7 {
 		t.Fatalf("%d incidents at revision %d", len(list), list[0].Revision)
 	}
-	// After resolution, a new burn opens a new incident.
-	i := list[0]
-	if _, err := f.svc.TransitionIncident(context.Background(), i.ID, i.Revision, model.IncidentResolved, "ana", "Fixed."); err != nil {
-		t.Fatal(err)
-	}
-	f.alert("checkout", "fast-burn", false)
-	f.alert("checkout", "fast-burn", true)
-	if len(f.incidents()) != 2 {
-		t.Fatal("a burn after resolution did not open a new incident")
-	}
 }
 
-func TestDeclaredIncidentCollectsLaterAlerts(t *testing.T) {
+// An incident closes itself once every alert has stayed clear for an hour;
+// a burn after that opens a new one.
+func TestIncidentClosesAfterAQuietHour(t *testing.T) {
 	f := newIncidentFixture(t)
 	f.slo("checkout")
-	declared, err := f.svc.DeclareIncident(context.Background(), "ana", "Checkout feels slow", []string{"checkout"})
-	if err != nil || declared.Source != "manual" || declared.DeclaredBy != "ana" || declared.SLOs[0].Firing {
-		t.Fatal(declared, err)
+	f.alert("checkout", "fast-burn", true)
+	f.now = f.now.Add(10 * time.Minute)
+	f.alert("checkout", "fast-burn", false)
+	f.now = f.now.Add(59 * time.Minute)
+	f.alert("checkout", "slow-burn", false)
+	if i := f.incidents()[0]; i.State != model.IncidentMonitoring {
+		t.Fatalf("closed after 59 quiet minutes: %s", i.State)
+	}
+	f.now = f.now.Add(time.Minute)
+	f.alert("checkout", "slow-burn", false)
+	i := f.incidents()[0]
+	if i.State != model.IncidentResolved || i.ResolvedAt == nil || i.Timeline[len(i.Timeline)-1].Kind != "closed" {
+		t.Fatalf("%s %v", i.State, i.Timeline)
 	}
 	f.alert("checkout", "fast-burn", true)
-	list := f.incidents()
-	if len(list) != 1 || !list[0].SLOs[0].Firing || list[0].Timeline[len(list[0].Timeline)-1].Kind != "alert_fired" {
-		t.Fatal("the alert did not join the declared incident", list)
-	}
-	if _, err = f.svc.DeclareIncident(context.Background(), "ana", "", nil); err == nil {
-		t.Fatal("untitled incident accepted")
-	}
-	if _, err = f.svc.DeclareIncident(context.Background(), "ana", "x", []string{"missing"}); err == nil {
-		t.Fatal("unknown SLO accepted")
+	if len(f.incidents()) != 2 {
+		t.Fatal("a burn after closing did not open a new incident")
 	}
 }
 
-func TestIncidentTransitionsAreDecisionsAtARevision(t *testing.T) {
+// Links and action items are kept at a revision. An incident no SLO detected
+// keeps the item to define one.
+func TestIncidentLinksAndActionItems(t *testing.T) {
 	f := newIncidentFixture(t)
-	i, err := f.svc.DeclareIncident(context.Background(), "ana", "Outage", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	f.slo("checkout")
 	ctx := context.Background()
-	if _, err = f.svc.TransitionIncident(ctx, i.ID, 1, model.IncidentMitigated, "ana", "Rolled back."); err != nil {
+	if _, err := f.svc.IngestSignals(ctx, "pagerduty", []service.Signal{page("P1", true)}); err != nil {
 		t.Fatal(err)
 	}
-	// A responder acting on what they read earlier is refused.
-	if _, err = f.svc.TransitionIncident(ctx, i.ID, 1, model.IncidentResolved, "ben", ""); !errors.Is(err, model.ErrRevisionConflict) {
-		t.Fatal("stale transition accepted", err)
+	i := f.incidents()[0]
+	if len(i.ActionItems) != 1 || i.ActionItems[0].ID != v1.DefineSLOAction {
+		t.Fatalf("%+v", i.ActionItems)
 	}
-	if _, err = f.svc.TransitionIncident(ctx, i.ID, 2, "closed", "ben", ""); err == nil {
-		t.Fatal("unknown state accepted")
+	if _, err := f.svc.SaveIncidentLinks(ctx, i.ID, i.Revision, "ana", model.IncidentLinks{PostmortemPublished: true}); err == nil {
+		t.Fatal("published without a postmortem link")
 	}
-	got, err := f.svc.TransitionIncident(ctx, i.ID, 2, model.IncidentResolved, "ben", "")
-	if err != nil || got.ResolvedAt == nil || got.MitigatedAt == nil || got.Timeline[len(got.Timeline)-1].Actor != "ben" {
-		t.Fatal(got, err)
+	if _, err := f.svc.SaveIncidentLinks(ctx, i.ID, i.Revision, "ana", model.IncidentLinks{Postmortem: "https://user:pw@docs.example/pm"}); err == nil {
+		t.Fatal("link with credentials accepted")
 	}
-	if _, err = f.svc.TransitionIncident(ctx, i.ID, 3, model.IncidentDetected, "ben", ""); err == nil {
-		t.Fatal("a resolved incident was reopened")
+	got, err := f.svc.SaveIncidentLinks(ctx, i.ID, i.Revision, "ana", model.IncidentLinks{Incident: i.Links.Incident, Postmortem: "https://docs.example/pm", PostmortemPublished: true})
+	if err != nil || got.Timeline[len(got.Timeline)-1].Message != "The postmortem was published." {
+		t.Fatal(got.Timeline, err)
+	}
+	if _, err = f.svc.SaveIncidentLinks(ctx, i.ID, i.Revision, "ben", model.IncidentLinks{}); !errors.Is(err, model.ErrRevisionConflict) {
+		t.Fatal("stale links accepted", err)
+	}
+	if _, err = f.svc.SaveIncidentActionItems(ctx, i.ID, got.Revision, "ana", nil); err == nil {
+		t.Fatal("the standing action item was removed")
+	}
+	items := []v1.ActionItem{
+		{ID: v1.DefineSLOAction, Title: "Define an SLO", Kind: v1.ActionDetect, Done: true},
+		{ID: "retry-budget", Title: "Cap retries", Kind: v1.ActionPrevent, Owner: "ana", Due: "2026-11-01", SLOs: []string{"checkout"}},
+		{ID: "runbook", Title: "Write the runbook", Kind: v1.ActionMitigate, SLOs: []string{"checkout"}},
+	}
+	if _, err = f.svc.SaveIncidentActionItems(ctx, i.ID, got.Revision, "ana", append(items, v1.ActionItem{ID: "x", Title: "x", Kind: v1.ActionPrevent, SLOs: []string{"missing"}})); err == nil {
+		t.Fatal("unknown SLO accepted")
+	}
+	if _, err = f.svc.SaveIncidentActionItems(ctx, i.ID, got.Revision, "ana", items); err != nil {
+		t.Fatal(err)
+	}
+	open, err := f.svc.OpenActionItems(ctx, "checkout", "")
+	if err != nil || len(open) != 2 || open[0].Item.ID != "retry-budget" || !open[0].Overdue || open[1].Overdue {
+		t.Fatalf("%+v %v", open, err)
 	}
 }
 
@@ -237,10 +263,7 @@ func TestIncidentImpactMatchesStatusArithmetic(t *testing.T) {
 	if err := f.svc.Ingest(context.Background(), "checkout", points); err != nil {
 		t.Fatal(err)
 	}
-	declared, err := f.svc.DeclareIncident(context.Background(), "ana", "Errors", []string{"checkout"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	declared := f.open("checkout")
 	// Backdate the opening to the start of the bad minutes.
 	f.now = f.now.Add(0)
 	if err := f.svc.Store.(store.IncidentStore).UpdateIncidents(context.Background(), func(open []model.Incident) ([]model.Incident, error) {
@@ -442,10 +465,7 @@ func postmortemFixture(t *testing.T, badPerMinute []float64) (*incidentFixture, 
 	if err := f.svc.Ingest(ctx, "checkout", points); err != nil {
 		t.Fatal(err)
 	}
-	declared, err := f.svc.DeclareIncident(ctx, "ana", "Checkout errors", []string{"checkout"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	declared := f.open("checkout")
 	if err := f.svc.Store.(store.IncidentStore).UpdateIncidents(ctx, func(open []model.Incident) ([]model.Incident, error) {
 		i := open[0]
 		i.OpenedAt = start.Add(time.Duration(60-len(badPerMinute)) * time.Minute)
@@ -505,20 +525,22 @@ func TestRequiredPostmortemsInTheBudgetDecision(t *testing.T) {
 	if err != nil || len(d.RequiredPostmortems) != 1 || d.RequiredPostmortems[0].IncidentID != id || d.State == "" {
 		t.Fatal(d.RequiredPostmortems, err)
 	}
-	if err = f.svc.RecordPostmortem(ctx, id, "review-1", false); err != nil {
+	v, _ := f.svc.Incident(ctx, id)
+	saved, err := f.svc.SaveIncidentLinks(ctx, id, v.Revision, "ana", model.IncidentLinks{Postmortem: "https://docs.example/pm"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if d, _ = f.svc.ErrorBudgetDecision(ctx, "checkout", 0); len(d.RequiredPostmortems) != 1 {
 		t.Fatal("a draft satisfied the requirement")
 	}
-	if err = f.svc.RecordPostmortem(ctx, id, "review-1", true); err != nil {
+	if _, err = f.svc.SaveIncidentLinks(ctx, id, saved.Revision, "ana", model.IncidentLinks{Postmortem: "https://docs.example/pm", PostmortemPublished: true}); err != nil {
 		t.Fatal(err)
 	}
 	if d, _ = f.svc.ErrorBudgetDecision(ctx, "checkout", 0); len(d.RequiredPostmortems) != 0 {
 		t.Fatal("still required after publishing", d.RequiredPostmortems)
 	}
-	v, _ := f.svc.Incident(ctx, id)
-	if !v.PostmortemRequirement.Published || v.Timeline[len(v.Timeline)-1].Kind != "postmortem_published" {
+	v, _ = f.svc.Incident(ctx, id)
+	if !v.PostmortemRequirement.Published || v.Timeline[len(v.Timeline)-1].Kind != "links_updated" {
 		t.Fatal(v.PostmortemRequirement, v.Timeline)
 	}
 	// A gap in the data makes the requirement unknown, never satisfied.

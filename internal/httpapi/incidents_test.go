@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http/httptest"
@@ -41,29 +40,40 @@ func TestIncidentRoutesRolesAndGate(t *testing.T) {
 			}
 			continue
 		}
+		opened, err := svc.IngestSignals(t.Context(), "pagerduty", []service.Signal{{Source: "pagerduty", Key: "P1", Firing: true, Title: "Checkout errors", URL: "https://pagerduty.example/incidents/P1"}})
+		if err != nil || len(opened) != 1 {
+			t.Fatal(opened, err)
+		}
+		id := opened[0].Incident
+		links := `{"incident":"https://pagerduty.example/incidents/P1","postmortem":"https://docs.example/pm","postmortemPublished":true,"expectedRevision":1}`
 		for _, token := range []string{"agent", "viewer"} {
-			if w := call(token, "POST", "/api/incidents", `{"title":"x"}`); w.Code != 403 {
-				t.Fatalf("%s declared an incident: %d", token, w.Code)
+			if w := call(token, "POST", "/api/incidents/"+id+"/links", links); w.Code != 403 {
+				t.Fatalf("%s set incident links: %d", token, w.Code)
+			}
+			if w := call(token, "POST", "/api/incidents/"+id+"/action-items", `{"items":[],"expectedRevision":1}`); w.Code != 403 {
+				t.Fatalf("%s set action items: %d", token, w.Code)
 			}
 		}
-		w := call("editor", "POST", "/api/incidents", `{"title":"Checkout errors"}`)
-		var declared service.IncidentView
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &declared) != nil || declared.DeclaredBy == "" {
+		if w := call("editor", "POST", "/api/incidents/"+id+"/links", `{"incident":"https://x.example"}`); w.Code != 400 {
+			t.Fatal("links without expectedRevision accepted", w.Code)
+		}
+		if w := call("editor", "POST", "/api/incidents/"+id+"/links", links); w.Code != 200 || !strings.Contains(w.Body.String(), `"postmortemPublished":true`) {
 			t.Fatal(w.Code, w.Body.String())
 		}
-		if w := call("agent", "POST", "/api/incidents/"+declared.ID+"/transition", `{"state":"resolved","expectedRevision":1}`); w.Code != 403 {
-			t.Fatal("an agent resolved an incident", w.Code)
+		if w := call("editor", "POST", "/api/incidents/"+id+"/links", links); w.Code != 409 {
+			t.Fatal("stale links accepted", w.Code)
 		}
-		if w := call("editor", "POST", "/api/incidents/"+declared.ID+"/transition", `{"state":"resolved"}`); w.Code != 400 {
-			t.Fatal("transition without expectedRevision accepted", w.Code)
+		items := `{"items":[{"id":"define-slo","title":"Define an SLO that would have caught this","kind":"detect","owner":"ana","due":"2026-12-01"}],"expectedRevision":2}`
+		if w := call("editor", "POST", "/api/incidents/"+id+"/action-items", `{"items":[],"expectedRevision":2}`); w.Code != 400 {
+			t.Fatal("standing action item removed", w.Code)
 		}
-		if w := call("editor", "POST", "/api/incidents/"+declared.ID+"/transition", `{"state":"mitigated","expectedRevision":1}`); w.Code != 200 {
+		if w := call("editor", "POST", "/api/incidents/"+id+"/action-items", items); w.Code != 200 || !strings.Contains(w.Body.String(), `"owner":"ana"`) {
 			t.Fatal(w.Code, w.Body.String())
 		}
-		if w := call("editor", "POST", "/api/incidents/"+declared.ID+"/transition", `{"state":"resolved","expectedRevision":1}`); w.Code != 409 {
-			t.Fatal("stale transition accepted", w.Code)
+		if w := call("viewer", "GET", "/api/action-items?slo=a&journey=b", ""); w.Code != 400 {
+			t.Fatal("two action item filters accepted", w.Code)
 		}
-		if w := call("viewer", "GET", "/api/incidents/"+declared.ID, ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"state":"mitigated"`) {
+		if w := call("viewer", "GET", "/api/action-items?journey=checkout", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"items":[]`) {
 			t.Fatal(w.Code, w.Body.String())
 		}
 		if w := call("viewer", "GET", "/api/incidents?limit=0", ""); w.Code != 400 {

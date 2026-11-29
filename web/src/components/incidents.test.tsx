@@ -8,30 +8,14 @@ import type { Incident } from "@/lib/incidents";
 
 const calls = vi.hoisted(() => ({
   list: vi.fn(),
-  declare: vi.fn(),
-  transition: vi.fn(),
-  review: vi.fn(),
-  existing: vi.fn(),
-  postmortems: vi.fn(),
-  navigate: vi.fn(),
+  links: vi.fn(),
+  actions: vi.fn(),
 }));
 vi.mock("@/lib/incidents", async (original) => ({
   ...(await original<typeof import("@/lib/incidents")>()),
   listIncidents: calls.list,
-  declareIncident: calls.declare,
-  transitionIncident: calls.transition,
-}));
-vi.mock("@/lib/investigations", () => ({
-  createInvestigation: calls.review,
-  findIncidentReview: calls.existing,
-}));
-vi.mock("@/lib/postmortems", async (original) => ({
-  ...(await original<typeof import("@/lib/postmortems")>()),
-  listIncidentPostmortems: calls.postmortems,
-}));
-vi.mock("@/lib/navigation", async (original) => ({
-  ...(await original<typeof import("@/lib/navigation")>()),
-  navigateTo: calls.navigate,
+  saveIncidentLinks: calls.links,
+  saveActionItems: calls.actions,
 }));
 
 const incident: Incident = {
@@ -73,6 +57,8 @@ const incident: Incident = {
       reason: "1 of 26 intervals during the incident have no data",
     },
   ],
+  links: {},
+  actionItems: [],
 };
 
 let host: HTMLDivElement, root: Root;
@@ -83,8 +69,6 @@ beforeEach(() => {
   root = createRoot(host);
   Object.values(calls).forEach((f) => f.mockReset());
   calls.list.mockResolvedValue([incident]);
-  calls.existing.mockResolvedValue(null);
-  calls.postmortems.mockResolvedValue([]);
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -92,14 +76,13 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function show(role: "editor" | "viewer", reviewsOn = true) {
+async function show(role: "editor" | "viewer") {
   const scope = createTenantSession("", "alpha", role, "csrf");
   await act(async () =>
     root.render(
       <Incidents
         scope={scope}
         objectives={[]}
-        reviewsOn={reviewsOn}
         onSLO={() => {}}
         onJourney={() => {}}
       />,
@@ -124,59 +107,82 @@ test("the detail shows when impact started, the alert lag and why budget is unkn
   expect(text).not.toMatch(/\b0(\.0)?% of the error budget/);
 });
 
-test("responders move an incident with a note at the revision they read", async () => {
+function type(el: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )!.set!;
+  setter.call(el, value);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+test("incidents close themselves: nothing to declare or transition", async () => {
   await show("editor");
-  calls.transition.mockResolvedValue({
-    ...incident,
-    revision: 3,
-    state: "resolved",
-    timeline: [],
-  });
-  await act(async () => button("Mark resolved")!.click());
-  const note = document.querySelector("textarea")!;
-  await act(async () => {
-    const setter = Object.getOwnPropertyDescriptor(
-      HTMLTextAreaElement.prototype,
-      "value",
-    )!.set!;
-    setter.call(note, "Stable for 30 minutes.");
-    note.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await act(async () => button("Save")!.click());
-  expect(calls.transition).toHaveBeenCalledWith(
-    expect.anything(),
-    incident,
-    "resolved",
-    "Stable for 30 minutes.",
-  );
-});
-
-test("viewers cannot change or declare incidents", async () => {
-  await show("viewer");
-  expect(button("Mark resolved")?.getAttribute("aria-disabled")).toBe("true");
-  expect(button("Declare incident")?.getAttribute("aria-disabled")).toBe(
-    "true",
-  );
-});
-
-test("Start review opens a review scoped to the incident", async () => {
-  await show("editor");
-  calls.review.mockResolvedValue({ id: "review-1" });
-  await act(async () => button("Start review")!.click());
-  const input = calls.review.mock.calls[0][1];
-  expect(input.scope).toMatchObject({
-    kind: "Incident",
-    resourceId: incident.id,
-    expectedRevision: 2,
-  });
-  expect(calls.navigate).toHaveBeenCalledWith(
-    "/tenants/alpha/reviews/review-1",
-  );
-});
-
-test("Start review is hidden when reviews are turned off", async () => {
-  await show("editor", false);
+  expect(button("Declare incident")).toBeUndefined();
+  expect(button("Mark resolved")).toBeUndefined();
   expect(button("Start review")).toBeUndefined();
+  expect(host.textContent).toContain("Recovering");
+});
+
+test("responders link the postmortem at the revision they read", async () => {
+  await show("editor");
+  calls.links.mockResolvedValue({ ...incident, revision: 3 });
+  await act(async () => button("Edit links")!.click());
+  await act(async () =>
+    type(
+      document.querySelector<HTMLInputElement>("#postmortem-link")!,
+      "https://docs.example/pm",
+    ),
+  );
+  await act(async () =>
+    document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(),
+  );
+  await act(async () => button("Save links")!.click());
+  expect(calls.links).toHaveBeenCalledWith(expect.anything(), incident, {
+    incident: undefined,
+    postmortem: "https://docs.example/pm",
+    postmortemPublished: true,
+  });
+});
+
+test("action items are saved with the incident's revision", async () => {
+  await show("editor");
+  calls.actions.mockResolvedValue({ ...incident, revision: 3 });
+  await act(async () => button("Add action item")!.click());
+  await act(async () =>
+    type(
+      document.querySelector<HTMLInputElement>(
+        'section[aria-labelledby="incident-actions"] input:not([type="checkbox"])',
+      )!,
+      "Alert on replication lag",
+    ),
+  );
+  await act(async () => button("Save action items")!.click());
+  const [, sent, items] = calls.actions.mock.calls[0];
+  expect(sent).toBe(incident);
+  expect(items).toMatchObject([
+    { title: "Alert on replication lag", kind: "prevent", done: false },
+  ]);
+});
+
+test("viewers see links and action items but cannot change them", async () => {
+  calls.list.mockResolvedValue([
+    {
+      ...incident,
+      links: {
+        incident: "https://pagerduty.example/i/1",
+        postmortem: "https://docs.example/pm",
+        postmortemPublished: true,
+      },
+    },
+  ]);
+  await show("viewer");
+  expect(button("Edit links")).toBeUndefined();
+  expect(button("Add action item")).toBeUndefined();
+  expect(
+    host.querySelector('a[href="https://docs.example/pm"]'),
+  ).not.toBeNull();
+  expect(host.textContent).toContain("Published");
 });
 
 test("an incident no SLO detected says so and offers to define one", async () => {
@@ -205,7 +211,6 @@ test("an incident no SLO detected says so and offers to define one", async () =>
       <Incidents
         scope={scope}
         objectives={[]}
-        reviewsOn
         onDefineSLO={define}
         onSLO={() => {}}
         onJourney={() => {}}
@@ -221,45 +226,6 @@ test("an incident no SLO detected says so and offers to define one", async () =>
   ).not.toBeNull();
   await act(async () => button("Define an SLO")!.click());
   expect(define).toHaveBeenCalled();
-});
-
-test("Start review opens the incident's existing review instead of a second one", async () => {
-  await show("editor");
-  calls.existing.mockResolvedValue("review-0");
-  await act(async () => button("Start review")!.click());
-  expect(calls.review).not.toHaveBeenCalled();
-  expect(calls.navigate).toHaveBeenCalledWith(
-    "/tenants/alpha/reviews/review-0",
-  );
-});
-
-test("the incident lists its postmortems: published ones link, drafts say so", async () => {
-  calls.postmortems.mockResolvedValue([
-    {
-      reviewId: "review-1",
-      reviewTitle: "Review: checkout burn",
-      published: true,
-      savedAt: "2026-11-23T09:00:00Z",
-      savedBy: { subject: "u1", name: "Ana", kind: "user" },
-      openActions: 2,
-    },
-    {
-      reviewId: "review-2",
-      reviewTitle: "Second look",
-      published: false,
-      savedAt: "2026-11-23T10:00:00Z",
-      savedBy: { subject: "u2", name: "Ben", kind: "user" },
-      openActions: 0,
-    },
-  ]);
-  await show("editor");
-  const text = host.textContent ?? "";
-  expect(text).toContain("2 open action items");
-  expect(text).toContain("Draft in progress by Ben");
-  await act(async () => button("Review: checkout burn")!.click());
-  expect(calls.navigate).toHaveBeenCalledWith(
-    "/tenants/alpha/reviews/review-1",
-  );
 });
 
 test("the incident says when the policy requires a postmortem, and why", async () => {
