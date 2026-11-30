@@ -6,7 +6,7 @@ export const pagePaths = {
   objectives: "slos",
   journeys: "critical-user-journeys",
   investigations: "reviews",
-  incidents: "incidents",
+  burns: "burns",
   intents: "intents",
   replays: "replays",
   maps: "service-dependencies",
@@ -38,7 +38,7 @@ const detailPages: Page[] = [
   "journeys",
   "agents",
   "investigations",
-  "incidents",
+  "burns",
   "intents",
   "replays",
 ];
@@ -74,9 +74,11 @@ export function parseRoute(path: string): Route {
     (Object.keys(pagePaths) as Page[]).find((p) => pagePaths[p] === segment) ??
     (segment === "investigations"
       ? "investigations"
-      : segment === "data-sources"
-        ? "connections"
-        : undefined);
+      : segment === "incidents"
+        ? "burns"
+        : segment === "data-sources"
+          ? "connections"
+          : undefined);
   if (
     !identifier.test(tenant) ||
     !page ||

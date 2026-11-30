@@ -185,7 +185,7 @@ test("viewers see links and action items but cannot change them", async () => {
   expect(host.textContent).toContain("Published");
 });
 
-test("an incident no SLO detected says so and offers to define one", async () => {
+test("a burn no SLO covers says so and offers to define one", async () => {
   const external: Incident = {
     ...incident,
     source: "external",
@@ -218,7 +218,8 @@ test("an incident no SLO detected says so and offers to define one", async () =>
     ),
   );
   const text = host.textContent ?? "";
-  expect(text).toContain("Not detected by any SLO");
+  expect(text).toContain("No SLO covers this");
+  expect(text).toContain("A page from Alertmanager opened this");
   expect(text).toContain("Opened by an alert from Alertmanager");
   expect(text).toContain("Postgres primary is down");
   expect(
@@ -265,4 +266,30 @@ test("an unknown requirement is stated, never assumed satisfied", async () => {
     "is unknown: checkout-success has missing data",
   );
   expect(host.textContent).not.toContain("Postmortem required");
+});
+
+test("a page whose SLOs stayed quiet asks to tune their alerts, with impact measured", async () => {
+  calls.list.mockResolvedValue([
+    {
+      ...incident,
+      source: "external",
+      detectedBySLO: false,
+      coverage: "silent",
+      slos: [{ ...incident.slos[0], firingSince: undefined }],
+      signals: [
+        {
+          source: "pagerduty",
+          key: "P1",
+          title: "Checkout errors",
+          firing: true,
+        },
+      ],
+    },
+  ]);
+  await show("editor");
+  const text = host.textContent ?? "";
+  expect(text).toContain("SLO didn't alert");
+  expect(text).toContain("A page from PagerDuty came first");
+  expect(text).toContain("At least 412");
+  expect(button("Define an SLO")).toBeUndefined();
 });

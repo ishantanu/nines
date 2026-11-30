@@ -172,18 +172,52 @@ func (i *Incident) CloseIfQuiet(now time.Time) bool {
 	return true
 }
 
-// EnsureStandingItem keeps the action item to define an SLO on an incident
+// EnsureStandingItem keeps the action item for the coverage gap on an incident
 // no SLO detected. It can be marked done, never removed.
 func (i *Incident) EnsureStandingItem() {
-	if i.DetectedBySLO() {
+	id := i.StandingItem()
+	if id == "" {
 		return
 	}
 	for _, a := range i.ActionItems {
-		if a.ID == v1alpha1.DefineSLOAction {
+		if a.ID == id {
 			return
 		}
 	}
-	i.ActionItems = append(i.ActionItems, v1alpha1.ActionItem{ID: v1alpha1.DefineSLOAction, Title: "Define an SLO that would have detected this incident", Kind: v1alpha1.ActionDetect})
+	item := v1alpha1.ActionItem{ID: id, Title: "Define an SLO that would have detected this", Kind: v1alpha1.ActionDetect}
+	if id == v1alpha1.TuneAlertsAction {
+		item.Title = "Tune the SLO's target or burn alerts so it alerts before the page"
+		item.SLOs = []string{}
+		for _, s := range i.SLOs {
+			item.SLOs = append(item.SLOs, s.ID)
+		}
+	}
+	i.ActionItems = append(i.ActionItems, item)
+}
+
+// Coverage says how SLOs saw the burn: "alerted" when an SLO alert fired,
+// "silent" when a page named SLOs whose alerts did not fire, and "uncovered"
+// when no SLO measures it.
+func (i Incident) Coverage() string {
+	switch {
+	case i.DetectedBySLO():
+		return "alerted"
+	case len(i.SLOs) > 0:
+		return "silent"
+	default:
+		return "uncovered"
+	}
+}
+
+// StandingItem is the action item the burn's coverage gap keeps open, if any.
+func (i Incident) StandingItem() string {
+	switch i.Coverage() {
+	case "silent":
+		return v1alpha1.TuneAlertsAction
+	case "uncovered":
+		return v1alpha1.DefineSLOAction
+	}
+	return ""
 }
 
 // ValidateIncidentTitle bounds a declared incident's title.

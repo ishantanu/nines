@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -522,7 +523,7 @@ func TestRequiredPostmortemsInTheBudgetDecision(t *testing.T) {
 	f, id := postmortemFixture(t, []float64{100, 100})
 	ctx := context.Background()
 	d, err := f.svc.ErrorBudgetDecision(ctx, "checkout", 0)
-	if err != nil || len(d.RequiredPostmortems) != 1 || d.RequiredPostmortems[0].IncidentID != id || d.State == "" {
+	if err != nil || len(d.RequiredPostmortems) != 1 || d.RequiredPostmortems[0].BurnID != id || d.State == "" {
 		t.Fatal(d.RequiredPostmortems, err)
 	}
 	v, _ := f.svc.Incident(ctx, id)
@@ -592,5 +593,31 @@ func TestPostmortemRequirementUnknownAfterADefinitionChange(t *testing.T) {
 	v, _ := f.svc.Incident(ctx, id)
 	if v.PostmortemRequirement == nil || v.PostmortemRequirement.Required || len(v.PostmortemRequirement.Unknown) != 1 {
 		t.Fatalf("%+v", v.PostmortemRequirement)
+	}
+}
+
+// A page that names an SLO whose alerts stayed quiet is a gap in alerting,
+// not in coverage: its impact is measured, and it keeps an item to tune the
+// SLO's alerts. A page no SLO covers keeps an item to define one.
+func TestCoverageGapsKeepTheirOwnActionItem(t *testing.T) {
+	f := newIncidentFixture(t)
+	f.slo("checkout")
+	silent := f.open("checkout")
+	if silent.Coverage != "silent" || len(silent.Impact) != 1 || len(silent.ActionItems) != 1 || silent.ActionItems[0].ID != v1.TuneAlertsAction || silent.ActionItems[0].SLOs[0] != "checkout" {
+		t.Fatalf("%s %+v %+v", silent.Coverage, silent.Impact, silent.ActionItems)
+	}
+	if _, err := f.svc.SaveIncidentActionItems(context.Background(), silent.ID, silent.Revision, "ana", nil); err == nil || !strings.Contains(err.Error(), "tune") {
+		t.Fatal("the tune-alerts item was removed", err)
+	}
+	g := newIncidentFixture(t)
+	if _, err := g.svc.IngestSignals(context.Background(), "pagerduty", []service.Signal{page("P9", true)}); err != nil {
+		t.Fatal(err)
+	}
+	if u := g.incidents()[0]; u.Coverage != "uncovered" || u.ActionItems[0].ID != v1.DefineSLOAction {
+		t.Fatalf("%s %+v", u.Coverage, u.ActionItems)
+	}
+	f.alert("checkout", "fast-burn", true)
+	if c := f.incidents()[0].Coverage; c != "alerted" {
+		t.Fatal("an SLO alert did not mark the burn alerted", c)
 	}
 }

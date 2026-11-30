@@ -27,12 +27,19 @@ type Set struct {
 // All turns on every gated feature, as the synthetic demo does.
 func All() Set { return Set{all: true} }
 
+// renamed maps gate names used by earlier releases to the current ones, so
+// an existing NINES_FEATURES keeps working.
+var renamed = map[string]string{"incidents": "burns"}
+
 // Parse reads a comma-separated list of gated feature IDs, "all" or "none".
 // Unknown IDs are rejected so a typo cannot silently leave a feature off.
 func Parse(spec string) (Set, error) {
 	s := Set{on: map[string]bool{}}
 	for _, raw := range strings.Split(spec, ",") {
 		id := strings.TrimSpace(raw)
+		if current, ok := renamed[id]; ok {
+			id = current
+		}
 		switch id {
 		case "", "none":
 			continue
@@ -98,9 +105,9 @@ var routes = []struct{ prefix, id string }{
 	{"/api/intent-conversations", "create-from-goal"},
 	{"/api/intent-context", "create-from-goal"},
 	{"/api/investigations", "reliability-reviews"},
-	{"/api/incidents", "incidents"},
+	{"/api/burns", "burns"},
 	{"/api/review-skills", "reliability-reviews"},
-	{"/api/action-items", "incidents"},
+	{"/api/action-items", "burns"},
 	{"/api/workflows", "workflows"},
 	{"/api/visual-evaluations", "agent-evidence"},
 	{"/api/session-replays", "session-replay"},

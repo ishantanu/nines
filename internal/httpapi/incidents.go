@@ -43,7 +43,7 @@ func (a *Server) incidentList(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	write(w, 200, map[string]any{"incidents": list})
+	write(w, 200, map[string]any{"burns": list})
 }
 
 func (a *Server) incidentGet(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +68,7 @@ func (a *Server) incidentLinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.ExpectedRevision == nil {
-		a.fail(w, r, model.Invalid("expectedRevision is required: use the incident's current revision"))
+		a.fail(w, r, model.Invalid("expectedRevision is required: use the burn's current revision"))
 		return
 	}
 	links := model.IncidentLinks{Incident: req.Incident, Postmortem: req.Postmortem, PostmortemPublished: req.PostmortemPublished}
@@ -87,7 +87,7 @@ func (a *Server) incidentActionItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.ExpectedRevision == nil {
-		a.fail(w, r, model.Invalid("expectedRevision is required: use the incident's current revision"))
+		a.fail(w, r, model.Invalid("expectedRevision is required: use the burn's current revision"))
 		return
 	}
 	i, err := a.Service.SaveIncidentActionItems(r.Context(), r.PathValue("id"), *req.ExpectedRevision, incidentActor(r), req.Items)

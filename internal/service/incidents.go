@@ -18,8 +18,11 @@ type IncidentView struct {
 	model.Incident
 	// DetectedBySLO is false when no SLO alert fired for the incident: Nines
 	// could not see it coming, and an SLO that would have is worth defining.
-	DetectedBySLO bool             `json:"detectedBySLO"`
-	Impact        []IncidentImpact `json:"impact"`
+	DetectedBySLO bool `json:"detectedBySLO"`
+	// Coverage is "alerted", "silent" (its SLOs did not alert before the
+	// page) or "uncovered" (no SLO measures it).
+	Coverage string           `json:"coverage"`
+	Impact   []IncidentImpact `json:"impact"`
 	// PostmortemRequirement is set when an affected SLO's error budget policy
 	// requires a postmortem above some budget share.
 	PostmortemRequirement *PostmortemRequirement `json:"postmortemRequirement,omitempty"`
@@ -179,14 +182,14 @@ func (s *Service) ReconcileIncidents(ctx context.Context, id string) error {
 					i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "alert_fired", SLOID: id, Message: fmt.Sprintf("The critical burn alert on %s fired again.", id)})
 					if i.State == model.IncidentMonitoring {
 						i.State = model.IncidentDetected
-						i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Burning again: an alert fired before the incident closed."})
+						i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Burning again: an alert fired before the burn closed."})
 					}
 				} else {
 					entry.ClearedAt = &now
 					i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "alert_cleared", SLOID: id, Message: fmt.Sprintf("The critical burn alert on %s cleared.", id)})
 					if !i.Firing() && (i.State == model.IncidentDetected || i.State == model.IncidentMitigated) {
 						i.State = model.IncidentMonitoring
-						i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Recovering: every alert has cleared. The incident closes once they stay clear for an hour."})
+						i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Recovering: every alert has cleared. The burn closes once they stay clear for an hour."})
 					}
 				}
 				i.Revision++
@@ -206,7 +209,7 @@ func (s *Service) ReconcileIncidents(ctx context.Context, id string) error {
 			if sharesJourney(i, journeys) {
 				i.SLOs = append(i.SLOs, entry)
 				addJourneys(&i, journeys)
-				i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "slo_joined", SLOID: id, Message: fmt.Sprintf("The critical burn alert on %s fired; it shares a critical user journey with this incident.", id)})
+				i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "slo_joined", SLOID: id, Message: fmt.Sprintf("The critical burn alert on %s fired; it shares a critical user journey with this burn.", id)})
 				if i.State == model.IncidentMonitoring {
 					i.State = model.IncidentDetected
 				}
@@ -283,7 +286,7 @@ func (s *Service) incidentView(ctx context.Context, i model.Incident) IncidentVi
 	if i.ActionItems == nil {
 		i.ActionItems = []v1.ActionItem{}
 	}
-	view := IncidentView{Incident: i, DetectedBySLO: i.DetectedBySLO(), Impact: []IncidentImpact{}}
+	view := IncidentView{Incident: i, DetectedBySLO: i.DetectedBySLO(), Coverage: i.Coverage(), Impact: []IncidentImpact{}}
 	for _, entry := range i.SLOs {
 		view.Impact = append(view.Impact, s.incidentImpact(ctx, entry, i.OpenedAt, impactEnd(i, entry, s.incidentNow())))
 	}
@@ -454,7 +457,7 @@ func (s *Service) RequiredPostmortems(ctx context.Context, slo string) ([]v1.Req
 		}
 		for _, r := range v.PostmortemRequirement.Reasons {
 			if r.SLOID == slo {
-				out = append(out, v1.RequiredPostmortem{IncidentID: i.ID, Title: i.Title, Consumed: r.Consumed, Threshold: r.Threshold})
+				out = append(out, v1.RequiredPostmortem{BurnID: i.ID, Title: i.Title, Consumed: r.Consumed, Threshold: r.Threshold})
 			}
 		}
 	}

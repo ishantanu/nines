@@ -77,3 +77,11 @@ func TestDisabledMessageSaysHowToTurnItOn(t *testing.T) {
 		t.Fatal(msg)
 	}
 }
+
+// A gate renamed since an earlier release keeps working under its old name.
+func TestRenamedGateKeepsWorking(t *testing.T) {
+	s, err := Parse("incidents")
+	if err != nil || !s.Enabled("burns") {
+		t.Fatal(s, err)
+	}
+}

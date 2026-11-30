@@ -637,21 +637,24 @@ export function RecordingRules({
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Metric</TableHead>
-                          <TableHead>Window</TableHead>
+                          <TableHead className="max-w-none">Metric</TableHead>
+                          <TableHead className="max-w-none">Window</TableHead>
                           <TableHead>Expression</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {recordings.map((rule, i) => (
                           <TableRow key={i}>
-                            <TableCell className="align-top font-mono text-xs">
+                            {/* Astryx cells cap their width and break words
+                                anywhere, which squeezed these columns to one
+                                character; names and windows stay whole. */}
+                            <TableCell className="max-w-none align-top whitespace-nowrap font-mono text-xs">
                               {rule.record}
                             </TableCell>
-                            <TableCell className="align-top text-xs">
+                            <TableCell className="max-w-none align-top whitespace-nowrap text-xs">
                               {rule.labels.window ?? "Interval"}
                             </TableCell>
-                            <TableCell className="max-w-lg whitespace-normal break-words font-mono text-xs leading-5">
+                            <TableCell className="min-w-64 align-top whitespace-normal break-words font-mono text-xs leading-5">
                               {rule.expr}
                             </TableCell>
                           </TableRow>

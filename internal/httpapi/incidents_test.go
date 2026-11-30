@@ -35,7 +35,7 @@ func TestIncidentRoutesRolesAndGate(t *testing.T) {
 			return w
 		}
 		if !gated {
-			if w := call("editor", "GET", "/api/incidents", ""); w.Code != 404 || !strings.Contains(w.Body.String(), "feature_disabled") {
+			if w := call("editor", "GET", "/api/burns", ""); w.Code != 404 || !strings.Contains(w.Body.String(), "feature_disabled") {
 				t.Fatal("incidents served with the gate off", w.Code)
 			}
 			continue
@@ -47,27 +47,27 @@ func TestIncidentRoutesRolesAndGate(t *testing.T) {
 		id := opened[0].Incident
 		links := `{"incident":"https://pagerduty.example/incidents/P1","postmortem":"https://docs.example/pm","postmortemPublished":true,"expectedRevision":1}`
 		for _, token := range []string{"agent", "viewer"} {
-			if w := call(token, "POST", "/api/incidents/"+id+"/links", links); w.Code != 403 {
+			if w := call(token, "POST", "/api/burns/"+id+"/links", links); w.Code != 403 {
 				t.Fatalf("%s set incident links: %d", token, w.Code)
 			}
-			if w := call(token, "POST", "/api/incidents/"+id+"/action-items", `{"items":[],"expectedRevision":1}`); w.Code != 403 {
+			if w := call(token, "POST", "/api/burns/"+id+"/action-items", `{"items":[],"expectedRevision":1}`); w.Code != 403 {
 				t.Fatalf("%s set action items: %d", token, w.Code)
 			}
 		}
-		if w := call("editor", "POST", "/api/incidents/"+id+"/links", `{"incident":"https://x.example"}`); w.Code != 400 {
+		if w := call("editor", "POST", "/api/burns/"+id+"/links", `{"incident":"https://x.example"}`); w.Code != 400 {
 			t.Fatal("links without expectedRevision accepted", w.Code)
 		}
-		if w := call("editor", "POST", "/api/incidents/"+id+"/links", links); w.Code != 200 || !strings.Contains(w.Body.String(), `"postmortemPublished":true`) {
+		if w := call("editor", "POST", "/api/burns/"+id+"/links", links); w.Code != 200 || !strings.Contains(w.Body.String(), `"postmortemPublished":true`) {
 			t.Fatal(w.Code, w.Body.String())
 		}
-		if w := call("editor", "POST", "/api/incidents/"+id+"/links", links); w.Code != 409 {
+		if w := call("editor", "POST", "/api/burns/"+id+"/links", links); w.Code != 409 {
 			t.Fatal("stale links accepted", w.Code)
 		}
 		items := `{"items":[{"id":"define-slo","title":"Define an SLO that would have caught this","kind":"detect","owner":"ana","due":"2026-12-01"}],"expectedRevision":2}`
-		if w := call("editor", "POST", "/api/incidents/"+id+"/action-items", `{"items":[],"expectedRevision":2}`); w.Code != 400 {
+		if w := call("editor", "POST", "/api/burns/"+id+"/action-items", `{"items":[],"expectedRevision":2}`); w.Code != 400 {
 			t.Fatal("standing action item removed", w.Code)
 		}
-		if w := call("editor", "POST", "/api/incidents/"+id+"/action-items", items); w.Code != 200 || !strings.Contains(w.Body.String(), `"owner":"ana"`) {
+		if w := call("editor", "POST", "/api/burns/"+id+"/action-items", items); w.Code != 200 || !strings.Contains(w.Body.String(), `"owner":"ana"`) {
 			t.Fatal(w.Code, w.Body.String())
 		}
 		if w := call("viewer", "GET", "/api/action-items?slo=a&journey=b", ""); w.Code != 400 {
@@ -76,7 +76,7 @@ func TestIncidentRoutesRolesAndGate(t *testing.T) {
 		if w := call("viewer", "GET", "/api/action-items?journey=checkout", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"items":[]`) {
 			t.Fatal(w.Code, w.Body.String())
 		}
-		if w := call("viewer", "GET", "/api/incidents?limit=0", ""); w.Code != 400 {
+		if w := call("viewer", "GET", "/api/burns?limit=0", ""); w.Code != 400 {
 			t.Fatal("bad limit accepted", w.Code)
 		}
 	}
@@ -91,7 +91,7 @@ func TestIncidentAlertIntakeAcceptsAlertmanager(t *testing.T) {
 		t.Fatal(err)
 	}
 	post := func(token, body string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest("POST", "/api/incidents/alerts", strings.NewReader(body))
+		r := httptest.NewRequest("POST", "/api/burns/alerts", strings.NewReader(body))
 		r.Header.Set("Authorization", "Bearer "+token)
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()

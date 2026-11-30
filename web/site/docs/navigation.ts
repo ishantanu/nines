@@ -129,9 +129,9 @@ export const docGroups: DocGroup[] = [
         "Discover Kubernetes relationships and review visual service maps linked to SLOs.",
       ),
       page(
-        "incidents",
-        "Incident records",
-        "The error budget side of incidents: impact, affected journeys, postmortem links and SLO action items.",
+        "budget-burns",
+        "Budget burns",
+        "Times users got worse service than an SLO allows, or were paged for something no SLO caught: the error budget spent, affected journeys, links to your incident tool and postmortem, and action items.",
       ),
       page(
         "slo-retirement",

@@ -12,6 +12,8 @@ interface Line {
   get: (p: HistoryPoint) => number | null;
   dashed?: boolean;
   partial?: (p: HistoryPoint) => boolean;
+  // Why the value is unknown, when it is null; shown instead of "No data".
+  missing?: (p: HistoryPoint) => string | undefined;
 }
 export const sliTimelineLines: Line[] = [
   {
@@ -170,7 +172,7 @@ export function Timeline({
     const value = line.get(point);
     return finite(value)
       ? `${inspectValue(value)}${line.partial?.(point) ? ` (incomplete window, ${point.coverage < 0.001 ? "<0.1" : (point.coverage * 100).toFixed(1)}% coverage)` : ""}`
-      : "No data";
+      : (line.missing?.(point) ?? "No data");
   };
   const selectedText = selected
     ? `${new Date(selected.at).toUTCString()}. ${lines.map((line) => `${line.name}: ${valueText(line, selected)}`).join(". ")}. ${thresholdLabel}`

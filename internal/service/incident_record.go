@@ -49,13 +49,16 @@ func (s *Service) SaveIncidentActionItems(ctx context.Context, id string, expect
 		return model.Incident{}, err
 	}
 	return s.updateIncidentRecord(ctx, id, expected, func(i *model.Incident, now time.Time) error {
-		if !i.DetectedBySLO() {
+		if id := i.StandingItem(); id != "" {
 			standing := false
 			for _, a := range items {
-				standing = standing || a.ID == v1.DefineSLOAction
+				standing = standing || a.ID == id
+			}
+			if !standing && id == v1.TuneAlertsAction {
+				return model.Invalid("keep the action item to tune the SLO's alerts: they did not fire before the page. Mark it done once they would")
 			}
 			if !standing {
-				return model.Invalid("keep the action item to define an SLO: no SLO detected this incident. Mark it done once the SLO exists")
+				return model.Invalid("keep the action item to define an SLO: no SLO covers this burn. Mark it done once the SLO exists")
 			}
 		}
 		i.ActionItems = items
@@ -70,7 +73,7 @@ func (s *Service) updateIncidentRecord(ctx context.Context, id string, expected 
 		return model.Incident{}, err
 	}
 	if strings.TrimSpace(id) == "" {
-		return model.Incident{}, model.Invalid("an incident ID is required")
+		return model.Incident{}, model.Invalid("a burn ID is required")
 	}
 	var out model.Incident
 	err = st.UpdateIncident(ctx, id, func(i *model.Incident) error {
@@ -159,7 +162,7 @@ func (s *Service) OpenActionItems(ctx context.Context, slo, journey string) ([]v
 			if a.Done || !contains(links, want) {
 				continue
 			}
-			out = append(out, v1.OpenActionItem{IncidentID: i.ID, IncidentTitle: i.Title, Overdue: a.Due != "" && a.Due < today, Item: a})
+			out = append(out, v1.OpenActionItem{BurnID: i.ID, BurnTitle: i.Title, Overdue: a.Due != "" && a.Due < today, Item: a})
 		}
 	}
 	// Overdue first, then by due date; undated items last.

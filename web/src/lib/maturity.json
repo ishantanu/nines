@@ -154,11 +154,11 @@
       "gated": true
     },
     {
-      "id": "incidents",
-      "name": "Incident records",
+      "id": "burns",
+      "name": "Budget burns",
       "level": "experimental",
-      "docs": "incidents",
-      "page": "incidents",
+      "docs": "budget-burns",
+      "page": "burns",
       "remaining": "Acceptance with a real incident tool sending alerts and linking postmortems.",
       "gated": true
     },
