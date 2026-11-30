@@ -163,14 +163,14 @@ func (s *Service) IngestSignals(ctx context.Context, actor string, signals []Sig
 						i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "signal_fired", Actor: actor, Message: fmt.Sprintf("The %s alert %q fired again.", toolName(sig.Source), x.Title)})
 						if i.State == model.IncidentMonitoring {
 							i.State = model.IncidentDetected
-							i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Burning again: an alert fired before the incident closed."})
+							i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Burning again: an alert fired before the burn closed."})
 						}
 					} else {
 						x.ClearedAt = &now
 						i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "signal_cleared", Actor: actor, Message: fmt.Sprintf("The %s alert %q resolved.", toolName(sig.Source), x.Title)})
 						if !i.Firing() && (i.State == model.IncidentDetected || i.State == model.IncidentMitigated) {
 							i.State = model.IncidentMonitoring
-							i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Recovering: every alert has cleared. The incident closes once they stay clear for an hour."})
+							i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "state_changed", Message: "Recovering: every alert has cleared. The burn closes once they stay clear for an hour."})
 						}
 					}
 					touch(found)
@@ -210,7 +210,7 @@ func (s *Service) IngestSignals(ctx context.Context, actor string, signals []Sig
 					}
 				}
 				addJourneys(i, r.journeys)
-				i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "signal_joined", Actor: actor, Message: fmt.Sprintf("The %s alert %q joined; it names an SLO or journey in this incident.", toolName(sig.Source), sig.Title)})
+				i.Timeline = append(i.Timeline, model.IncidentEvent{Time: now, Kind: "signal_joined", Actor: actor, Message: fmt.Sprintf("The %s alert %q joined; it names an SLO or journey in this burn.", toolName(sig.Source), sig.Title)})
 				if i.State == model.IncidentMonitoring {
 					i.State = model.IncidentDetected
 				}

@@ -50,7 +50,7 @@ describe("feature maturity", () => {
       .sort();
     expect(experimentalPages).toEqual([
       "agents",
-      "incidents",
+      "burns",
       "intents",
       "investigations",
       "replays",

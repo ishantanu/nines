@@ -6440,7 +6440,7 @@ components:
             - array
             - 'null'
         requiredPostmortems:
-          description: Recent incidents whose postmortem the policy requires and that have none published yet.
+          description: Recent budget burns whose postmortem the policy requires and that have none published yet.
           items:
             $ref: '#/components/schemas/RequiredPostmortem'
           type: array
@@ -6484,7 +6484,7 @@ components:
         owner:
           type: string
         postmortemAbove:
-          description: Share of the error budget one incident may consume before a postmortem is required; 0 turns it off.
+          description: Share of the error budget one budget burn may consume before a postmortem is required; 0 turns it off.
           maximum: 1
           minimum: 0
           type: number
@@ -10634,17 +10634,17 @@ components:
     RequiredPostmortem:
       additionalProperties: false
       properties:
+        burnId:
+          type: string
         consumed:
           type: number
-        incidentId:
-          type: string
         threshold:
           type: number
         title:
           type: string
       required:
+        - burnId
         - consumed
-        - incidentId
         - threshold
         - title
       type: object

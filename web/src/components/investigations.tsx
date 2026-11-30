@@ -669,7 +669,7 @@ export function Investigations({
                         ? navigateTo(
                             workspacePath(
                               scope.tenant,
-                              "incidents",
+                              "burns",
                               doc.scope.resourceId,
                             ),
                           )

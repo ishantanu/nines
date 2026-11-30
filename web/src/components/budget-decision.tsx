@@ -48,7 +48,7 @@ export function BudgetDecisionPanel({
             <p className="font-medium">Postmortems required by this policy</p>
             <ul className="mt-1 space-y-1">
               {decision.requiredPostmortems.map((r) => (
-                <li key={r.incidentId}>
+                <li key={r.burnId}>
                   {r.title}: consumed {percent(r.consumed, 1)} of the budget,
                   above {percent(r.threshold, 0)}. No postmortem published yet.
                 </li>

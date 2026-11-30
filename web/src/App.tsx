@@ -205,7 +205,7 @@ const navigation = [
     icon: MessageSquare,
   },
   { id: "journeys" as const, label: "Critical user journeys", icon: Waypoints },
-  { id: "incidents" as const, label: "Incidents", icon: Siren },
+  { id: "burns" as const, label: "Budget burns", icon: Siren },
   {
     id: "objectives" as const,
     label: "Service level objectives",
@@ -234,7 +234,7 @@ const navigation = [
 const navigationGroups = [
   {
     label: "Reliability",
-    pages: ["objectives", "journeys", "maps", "alerts", "incidents"],
+    pages: ["objectives", "journeys", "maps", "alerts", "burns"],
   },
   {
     label: "Agent workflows",
@@ -252,9 +252,9 @@ const copy = {
     "Session replay",
     "Play masked sessions and link observed behavior to journeys, objectives and violations.",
   ],
-  incidents: [
-    "Incidents",
-    "Reliability loss users felt, filled in from alerts, measurements and journeys.",
+  burns: [
+    "Budget burns",
+    "Times users got worse service than an SLO allows, or were paged for something no SLO caught, with the error budget spent.",
   ],
   investigations: [
     "Reliability reviews",
@@ -1437,9 +1437,9 @@ function TenantWorkspace({
                         </span>
                       </div>
                     ) : null}
-                    {page === "incidents" ? (
+                    {page === "burns" ? (
                       <Suspense
-                        fallback={<p role="status">Loading incidents…</p>}
+                        fallback={<p role="status">Loading budget burns…</p>}
                       >
                         <Incidents
                           key={scope.tenant}

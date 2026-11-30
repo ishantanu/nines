@@ -20,14 +20,18 @@ type ActionItem struct {
 	Done     bool     `json:"done"`
 }
 
-// DefineSLOAction is the standing action item on an incident no SLO
-// detected. It can be marked done, not removed.
-const DefineSLOAction = "define-slo"
+// DefineSLOAction is the standing action item on a burn no SLO covers.
+// TuneAlertsAction is the one on a burn whose SLOs did not alert. Either can
+// be marked done, not removed.
+const (
+	DefineSLOAction  = "define-slo"
+	TuneAlertsAction = "tune-alerts"
+)
 
 // OpenActionItem is an open action item with the incident it came from.
 type OpenActionItem struct {
-	IncidentID    string     `json:"incidentId"`
-	IncidentTitle string     `json:"incidentTitle"`
-	Overdue       bool       `json:"overdue"`
-	Item          ActionItem `json:"item"`
+	BurnID    string     `json:"burnId"`
+	BurnTitle string     `json:"burnTitle"`
+	Overdue   bool       `json:"overdue"`
+	Item      ActionItem `json:"item"`
 }

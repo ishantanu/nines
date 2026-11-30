@@ -7,6 +7,7 @@ import { NativeSelect } from "@/components/ui/select";
 import type { Journey, Objective } from "@/lib/api";
 import {
   DEFINE_SLO_ACTION,
+  STANDING_ACTIONS,
   actionLabels,
   toolName,
   type ActionItem,
@@ -212,7 +213,7 @@ export function ActionItemsEditor({
         </p>
       ) : null}
       {items.map((a, n) => {
-        const standing = a.id === DEFINE_SLO_ACTION;
+        const standing = STANDING_ACTIONS.includes(a.id);
         return (
           <div key={a.id} className="space-y-2 rounded-md border p-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -249,8 +250,9 @@ export function ActionItemsEditor({
             </div>
             {standing ? (
               <p className="text-xs text-muted-foreground">
-                No SLO detected this incident, so this item stays until the SLO
-                exists. Mark it done then.
+                {a.id === DEFINE_SLO_ACTION
+                  ? "No SLO covers this burn, so this item stays until one does. Mark it done then."
+                  : "The SLO's alerts did not fire before the page, so this item stays until they would. Mark it done then."}
               </p>
             ) : null}
             <div className="grid gap-2 sm:grid-cols-5">

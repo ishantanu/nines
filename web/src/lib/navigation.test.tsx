@@ -106,6 +106,17 @@ test("malformed IDs, traversal, foreign URLs and unsupported detail routes are r
     navigateTo("/login?returnTo=https%3A%2F%2Fevil.example"),
   ).toThrow();
 });
+test("links to the old incidents page open budget burns", () => {
+  expect(parseRoute("/tenants/alpha/incidents/burn-1")).toEqual({
+    kind: "workspace",
+    tenant: "alpha",
+    page: "burns",
+    id: "burn-1",
+  });
+  expect(workspacePath("alpha", "burns", "burn-1")).toBe(
+    "/tenants/alpha/burns/burn-1",
+  );
+});
 test("legacy hashes resolve to the same resource and normalize without adding history", async () => {
   window.history.replaceState(
     null,

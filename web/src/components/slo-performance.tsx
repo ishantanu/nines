@@ -91,7 +91,6 @@ export function SLOPerformance({
     policyName,
     refreshKey,
   ]);
-  const point = history?.points[index];
   const hasPolicies = !!(slo.policies?.length || slo.policy);
   return (
     <div className="min-w-0 space-y-4" aria-busy={loading}>
@@ -236,6 +235,10 @@ export function SLOPerformance({
                   color: "var(--chart-sli)",
                   get: (p) =>
                     p.coverage === 1 ? p.budgetRemainingFraction : null,
+                  missing: (p) =>
+                    p.coverage > 0 && p.coverage < 1
+                      ? "Not evaluated: incomplete window"
+                      : undefined,
                 },
               ]}
               threshold={0}
@@ -257,6 +260,10 @@ export function SLOPerformance({
                       p.shortCoverage >= (history.policy?.minCoverage ?? 1)
                         ? p.shortBurnRate
                         : null,
+                    missing: (p) =>
+                      p.shortBurnRate != null
+                        ? "Insufficient coverage"
+                        : undefined,
                   },
                   {
                     name: `Long ${duration(history.policy.longWindowSeconds)}`,
@@ -265,6 +272,10 @@ export function SLOPerformance({
                       p.longCoverage >= (history.policy?.minCoverage ?? 1)
                         ? p.longBurnRate
                         : null,
+                    missing: (p) =>
+                      p.longBurnRate != null
+                        ? "Insufficient coverage"
+                        : undefined,
                   },
                 ]}
                 threshold={history.policy.burnRate}
@@ -274,70 +285,6 @@ export function SLOPerformance({
               />
             ) : null}
           </div>
-          {point ? (
-            <details className="disclosure-panel selected-interval">
-              <summary>
-                <ReplayLabel>Selected interval details</ReplayLabel>{" "}
-                <span className="font-normal text-muted-foreground">
-                  {utcInput(point.at).replace("T", " ")} UTC
-                </span>
-              </summary>
-              <div className="text-sm">
-                <p className="mb-2 font-medium">
-                  {utcInput(point.at).replace("T", " ") + " UTC"} · window
-                  coverage {percent(point.coverage, 1)}
-                </p>
-                <div className="grid gap-x-4 gap-y-5 py-3 sm:grid-cols-2">
-                  <span>
-                    Interval SLI:{" "}
-                    {point.intervalReliability == null
-                      ? "No data"
-                      : percent(point.intervalReliability, 3)}
-                  </span>
-                  <span>
-                    Measured SLI:{" "}
-                    {point.reliability == null
-                      ? "No data"
-                      : percent(point.reliability, 3)}
-                    {point.reliability != null &&
-                    point.coverage > 0 &&
-                    point.coverage < 1
-                      ? " (incomplete window)"
-                      : ""}
-                  </span>
-                  <span>
-                    Budget:{" "}
-                    {point.coverage === 1 &&
-                    point.budgetRemainingFraction != null
-                      ? percent(point.budgetRemainingFraction, 1)
-                      : "Not evaluated"}
-                  </span>
-                  <span>
-                    Short burn:{" "}
-                    {point.shortBurnRate == null
-                      ? "No data"
-                      : `${point.shortBurnRate.toFixed(2)}×`}
-                    {point.shortBurnRate != null &&
-                    history.policy &&
-                    point.shortCoverage < history.policy.minCoverage
-                      ? " (insufficient coverage)"
-                      : ""}
-                  </span>
-                  <span>
-                    Long burn:{" "}
-                    {point.longBurnRate == null
-                      ? "No data"
-                      : `${point.longBurnRate.toFixed(2)}×`}
-                    {point.longBurnRate != null &&
-                    history.policy &&
-                    point.longCoverage < history.policy.minCoverage
-                      ? " (insufficient coverage)"
-                      : ""}
-                  </span>
-                </div>
-              </div>
-            </details>
-          ) : null}
           <details className="disclosure-panel">
             <summary>
               Periods and alert history{" "}

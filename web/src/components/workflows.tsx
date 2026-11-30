@@ -513,7 +513,9 @@ export function Workflows({
         )}
       </TabsContent>
       <TabsContent value="skills">
-        <div className="panel-grid">
+        {/* Top-aligned, so opening one skill's instructions does not stretch
+            the card beside it into an empty panel. */}
+        <div className="panel-grid items-start">
           {skills.map((skill) => (
             <Card key={skill.id}>
               <CardContent className="space-y-3 pt-6">

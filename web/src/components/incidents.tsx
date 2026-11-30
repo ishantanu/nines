@@ -13,6 +13,7 @@ import {
 import {
   badEventsText,
   budgetText,
+  coverageLabels,
   detectionLag,
   formatTime,
   listIncidents,
@@ -87,29 +88,7 @@ export function IncidentDetail({
         </div>
       </div>
 
-      {!incident.detectedBySLO ? (
-        <div
-          role="note"
-          className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
-        >
-          <p className="font-medium">Not detected by any SLO</p>
-          <p className="mt-1">
-            No SLO alert fired for this incident, so Nines could not see it
-            coming and cannot measure its impact. Define an SLO for what users
-            experienced so the next one is detected.
-          </p>
-          {onDefineSLO ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="mt-2"
-              onClick={onDefineSLO}
-            >
-              Define an SLO
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      <CoverageNote incident={incident} onDefineSLO={onDefineSLO} />
 
       {incident.postmortemRequirement ? (
         <PostmortemRequirementNote
@@ -161,8 +140,8 @@ export function IncidentDetail({
         </h3>
         {incident.slos.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No SLOs are linked to this incident, so Nines cannot measure its
-            impact. Alerts on SLOs join it when they share a journey.
+            No SLOs are linked to this burn, so Nines cannot measure its impact.
+            Alerts on SLOs join it when they share a journey.
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -312,7 +291,7 @@ export function Incidents({
   onJourney: (id: string) => void;
 }) {
   const [items, setItems] = useState<Incident[]>([]);
-  const [selected, setSelected] = useResourceRoute(scope.tenant, "incidents");
+  const [selected, setSelected] = useResourceRoute(scope.tenant, "burns");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -361,9 +340,10 @@ export function Incidents({
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
-          Critical burn alerts and paging alerts from your other tools open
-          incidents here, and they close after an hour without alerts. Your
-          incident tool runs the response; Nines keeps the error budget side.
+          A burn is a stretch of time when users got worse service than an SLO
+          allows, or a page from your incident tool that no SLO caught. Each
+          shows the error budget it spent when Nines can measure it, and closes
+          after an hour without alerts. Your incident tool runs the response.
         </p>
         <div className="flex gap-2">
           <Button
@@ -371,7 +351,7 @@ export function Incidents({
             size="sm"
             disabled={busy}
             onClick={() => void reload()}
-            aria-label="Reload incidents"
+            aria-label="Reload budget burns"
           >
             <RefreshCw className="size-4" />
           </Button>
@@ -388,7 +368,7 @@ export function Incidents({
       <div className="investigation-workspace">
         <Card className="investigation-list">
           <div className="panel-header">
-            <h2 className="section-label">Incidents</h2>
+            <h2 className="section-label">Budget burns</h2>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
             {items.map((item) => (
@@ -406,6 +386,11 @@ export function Incidents({
                 </p>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <StateBadge state={item.state} />
+                  {item.coverage && coverageLabels[item.coverage] ? (
+                    <Badge variant="outline">
+                      {coverageLabels[item.coverage]}
+                    </Badge>
+                  ) : null}
                   <span>{formatTime(item.openedAt)}</span>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -415,12 +400,12 @@ export function Incidents({
             ))}
             {loading && !items.length ? (
               <p role="status" className="p-3 text-sm">
-                Loading incidents…
+                Loading budget burns…
               </p>
             ) : !items.length ? (
               <p className="p-3 text-sm text-muted-foreground">
-                No incidents. A critical burn alert, or a paging alert sent from
-                your incident tool, opens one.
+                No budget burns. A critical burn alert, or a paging alert sent
+                from your incident tool, opens one.
               </p>
             ) : null}
           </div>
@@ -447,6 +432,60 @@ export function Incidents({
         ) : null}
       </div>
     </>
+  );
+}
+
+// A burn no SLO alert caught is a gap: either no SLO covers what users
+// experienced, or its SLOs did not alert before the page.
+function CoverageNote({
+  incident,
+  onDefineSLO,
+}: {
+  incident: Incident;
+  onDefineSLO?: () => void;
+}) {
+  const coverage =
+    incident.coverage ??
+    (incident.detectedBySLO
+      ? "alerted"
+      : incident.slos.length
+        ? "silent"
+        : "uncovered");
+  if (coverage === "alerted") return null;
+  const tool = toolName(incident.signals?.[0]?.source ?? "another tool");
+  return (
+    <div
+      role="note"
+      className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+    >
+      <p className="font-medium">{coverageLabels[coverage]}</p>
+      {coverage === "uncovered" ? (
+        <>
+          <p className="mt-1">
+            A page from {tool} opened this, but no SLO measures what users
+            experienced, so Nines cannot tell how much error budget it spent.
+            Define an SLO for it so the next one is caught and measured.
+          </p>
+          {onDefineSLO ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2"
+              onClick={onDefineSLO}
+            >
+              Define an SLO
+            </Button>
+          ) : null}
+        </>
+      ) : (
+        <p className="mt-1">
+          A page from {tool} came first; the burn alerts on{" "}
+          {incident.slos.map((s) => s.id).join(", ")} did not fire. The impact
+          below is measured. Tighten the SLO's target or burn alert thresholds
+          so it alerts before people are paged.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -483,7 +522,7 @@ function PostmortemRequirementNote({
     return (
       <p className="text-sm text-muted-foreground">
         Whether the error budget policy requires a postmortem is unknown:{" "}
-        {r.unknown.join(", ")} has missing data during the incident.
+        {r.unknown.join(", ")} has missing data during the burn.
       </p>
     );
   return null;

@@ -114,7 +114,7 @@ test("the decision lists incidents whose postmortem the policy requires", async 
     budgetRemainingFraction: 0.4,
     requiredPostmortems: [
       {
-        incidentId: "i1",
+        burnId: "i1",
         title: "Checkout errors",
         consumed: 0.34,
         threshold: 0.2,

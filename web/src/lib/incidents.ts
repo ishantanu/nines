@@ -49,13 +49,23 @@ export type ActionItem = {
   done: boolean;
 };
 export type OpenActionItem = {
-  incidentId: string;
-  incidentTitle: string;
+  burnId: string;
+  burnTitle: string;
   overdue: boolean;
   item: ActionItem;
 };
 // Kept on an incident no SLO detected until the SLO exists.
 export const DEFINE_SLO_ACTION = "define-slo";
+// Kept on a burn whose SLOs did not alert before the page.
+export const TUNE_ALERTS_ACTION = "tune-alerts";
+export const STANDING_ACTIONS = [DEFINE_SLO_ACTION, TUNE_ALERTS_ACTION];
+// How SLOs saw the burn.
+export type Coverage = "alerted" | "silent" | "uncovered";
+export const coverageLabels: Record<Coverage, string | null> = {
+  alerted: null,
+  silent: "SLO didn't alert",
+  uncovered: "No SLO covers this",
+};
 export const actionLabels: Record<ActionKind, string> = {
   prevent: "Prevent",
   detect: "Detect",
@@ -79,6 +89,7 @@ export type Incident = {
   slos: IncidentSLO[];
   signals?: IncidentSignal[];
   detectedBySLO: boolean;
+  coverage?: Coverage;
   journeys: { id: string; revision: number }[];
   timeline: IncidentEvent[];
   impact: IncidentImpact[];
@@ -103,12 +114,12 @@ export const stateLabels: Record<IncidentState, string> = {
 };
 
 export function listIncidents(scope: RequestScope, signal?: AbortSignal) {
-  return api<{ incidents: Incident[] }>("/api/incidents?limit=100", scope, {
+  return api<{ burns: Incident[] }>("/api/burns?limit=100", scope, {
     signal,
-  }).then((r) => r.incidents);
+  }).then((r) => r.burns);
 }
 export function readIncident(scope: RequestScope, id: string) {
-  return api<Incident>(`/api/incidents/${encodeURIComponent(id)}`, scope);
+  return api<Incident>(`/api/burns/${encodeURIComponent(id)}`, scope);
 }
 export function saveIncidentLinks(
   scope: RequestScope,
@@ -116,7 +127,7 @@ export function saveIncidentLinks(
   links: IncidentLinks,
 ) {
   return api<Incident>(
-    `/api/incidents/${encodeURIComponent(incident.id)}/links`,
+    `/api/burns/${encodeURIComponent(incident.id)}/links`,
     scope,
     {
       method: "POST",
@@ -130,7 +141,7 @@ export function saveActionItems(
   items: ActionItem[],
 ) {
   return api<Incident>(
-    `/api/incidents/${encodeURIComponent(incident.id)}/action-items`,
+    `/api/burns/${encodeURIComponent(incident.id)}/action-items`,
     scope,
     {
       method: "POST",

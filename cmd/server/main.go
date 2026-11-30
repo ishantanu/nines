@@ -120,7 +120,7 @@ func run(log *slog.Logger) error {
 	// Settings every tenant gets, including those created while running.
 	prepare := func(workspace *httpapi.Workspace) {
 		workspace.Features = gates
-		workspace.Service.IncidentsEnabled = gates.Enabled("incidents")
+		workspace.Service.IncidentsEnabled = gates.Enabled("burns")
 		if sharedTemplates != nil {
 			workspace.Templates = sharedTemplates
 		}

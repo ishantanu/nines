@@ -39,8 +39,8 @@ async function show(features: string[]) {
 test("open action items show on the SLO they change", async () => {
   calls.list.mockResolvedValue([
     {
-      incidentId: "i1",
-      incidentTitle: "Replica fell behind",
+      burnId: "i1",
+      burnTitle: "Replica fell behind",
       overdue: true,
       item: {
         id: "a1",
@@ -52,7 +52,7 @@ test("open action items show on the SLO they change", async () => {
       },
     },
   ]);
-  await show(["incidents"]);
+  await show(["burns"]);
   expect(calls.list).toHaveBeenCalledWith(
     scope,
     { slo: "checkout", journey: undefined },
@@ -66,7 +66,7 @@ test("open action items show on the SLO they change", async () => {
 
 test("nothing shows without items, or with incidents turned off", async () => {
   calls.list.mockResolvedValue([]);
-  await show(["incidents"]);
+  await show(["burns"]);
   expect(host.textContent).toBe("");
   await show([]);
   expect(host.textContent).toBe("");

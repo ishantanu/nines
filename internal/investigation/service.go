@@ -104,7 +104,7 @@ func (s *Service) context(ctx context.Context, scope v1.InvestigationScope) (jso
 		// Incidents keep moving after a review starts, so a capture snapshots
 		// the record as it is then, at or after the revision reviewed.
 		if !s.Platform.IncidentsEnabled {
-			return nil, model.Invalid("incident reviews need the incidents feature")
+			return nil, model.Invalid("incident reviews need the burns feature")
 		}
 		v, err := s.Platform.Incident(ctx, scope.ResourceID)
 		if err != nil {
@@ -135,7 +135,7 @@ func (s *Service) Create(ctx context.Context, in v1.CreateInvestigation) (v1.Inv
 		return v1.Investigation{}, model.Invalid("provide valid IDs/title, a positive revision and an explicit whole-second evidence cutoff within the last 31 days")
 	}
 	if in.Scope.Kind == v1.IncidentScope {
-		return v1.Investigation{}, model.Invalid("reviews are of SLOs and journeys; link an incident's postmortem and action items on the incident itself")
+		return v1.Investigation{}, model.Invalid("reviews are of SLOs and journeys; link the postmortem and action items on the budget burn")
 	}
 	in.Scope.At = in.Scope.At.UTC()
 	if old, err := s.Repository.Read(ctx, in.ID); err == nil {
