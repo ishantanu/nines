@@ -1,4 +1,4 @@
-.PHONY: test-collector demo run build server cli mcp operator ui test test-providers test-integration test-mimir test-victoriametrics test-prometheus test-ceph test-operator test-helm check-helm test-upgrade test-identity test-dependencies test-topology intent-eval intent-workflow-eval template-eval selection-eval check release-check public-source release site site-check lint lint-go lint-python check-api
+.PHONY: test-collector demo run build server cli mcp operator ui test test-providers test-integration test-mimir test-victoriametrics test-prometheus test-ceph test-operator test-helm check-helm test-upgrade test-identity test-dependencies test-topology intent-eval intent-workflow-eval template-eval selection-eval check release-check public-source release site site-check lint lint-go lint-python check-api test-e2e
 VERSION ?= dev
 RELEASE_TARGETS ?= linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64
 ui:
@@ -27,6 +27,10 @@ test-integration:
 	@test -n "$$TEST_DATABASE_URL" || (echo 'Set TEST_DATABASE_URL to a dedicated test database'; exit 1)
 	go test -race -count=1 -json ./... > database-test-results.json || { python3 scripts/release/check-tests.py database-test-results.json --required database; exit 1; }
 	python3 scripts/release/check-tests.py database-test-results.json --required database
+test-e2e:
+	@test -n "$$TEST_DATABASE_URL" || (echo 'Set TEST_DATABASE_URL to a PostgreSQL server where the suite may create and drop a database'; exit 1)
+	npm run build --prefix web
+	npm run e2e --prefix web
 intent-eval:
 	@go run ./integration/intent-eval
 intent-workflow-eval:
