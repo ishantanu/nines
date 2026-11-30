@@ -119,7 +119,7 @@ func (s *Service) IngestSignals(ctx context.Context, actor string, signals []Sig
 		lookups[n] = r
 	}
 	results := make([]SignalResult, len(signals))
-	err = st.UpdateIncidents(ctx, closingQuiet(now, func(open []model.Incident) ([]model.Incident, error) {
+	err = s.updateBurns(ctx, st, closingQuiet(now, func(open []model.Incident) ([]model.Incident, error) {
 		changed := map[string]bool{}
 		order := []string{}
 		touch := func(n int) {

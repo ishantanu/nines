@@ -28,7 +28,6 @@ export type WorkflowStep = {
   runSkill?: { skill: string; question: string };
   requireApproval?: { reason?: string };
   addActionItem?: { title: string; kind: string; owner?: string };
-  proposeJourneyChange?: { journey: string };
   notify?: { message?: string };
 };
 export type StepKind = Exclude<keyof WorkflowStep, "id" | "if">;
@@ -96,7 +95,6 @@ export const stepLabels: Record<StepKind, string> = {
   runSkill: "Run a skill",
   requireApproval: "Require approval",
   addActionItem: "Add an action item",
-  proposeJourneyChange: "Propose a journey change",
   notify: "Notify the team",
 };
 export const stepKinds = Object.keys(stepLabels) as StepKind[];
@@ -129,8 +127,6 @@ export function stepSummary(step: WorkflowStep): string {
   if (step.runSkill)
     return `${step.runSkill.skill || "Choose a skill"}: ${step.runSkill.question || "no question yet"}`;
   if (step.addActionItem) return step.addActionItem.title || "No title yet";
-  if (step.proposeJourneyChange)
-    return step.proposeJourneyChange.journey || "Choose a journey";
   if (step.notify) return step.notify.message || "Signed event to the webhook";
   if (step.requireApproval)
     return step.requireApproval.reason || "An owner or editor approves";
@@ -167,8 +163,6 @@ export function newStep(kind: StepKind, taken: string[]): WorkflowStep {
       return { id, requireApproval: {} };
     case "addActionItem":
       return { id, addActionItem: { title: "", kind: "detect" } };
-    case "proposeJourneyChange":
-      return { id, proposeJourneyChange: { journey: "" } };
     case "notify":
       return { id, notify: {} };
   }
@@ -353,4 +347,137 @@ export function keepConditionsValid(steps: WorkflowStep[]): {
     return rest;
   });
   return { steps: out, dropped };
+}
+
+export type RunState =
+  | "queued"
+  | "running"
+  | "waiting_approval"
+  | "succeeded"
+  | "failed"
+  | "cancelled";
+export type StepState =
+  | "pending"
+  | "running"
+  | "waiting_approval"
+  | "succeeded"
+  | "failed"
+  | "skipped";
+export type WorkflowRunStep = {
+  id: string;
+  action: StepKind;
+  state: StepState;
+  startedAt?: string;
+  finishedAt?: string;
+  attempts?: number;
+  findings?: boolean;
+  message?: string;
+  evidenceDigest?: string;
+  review?: string;
+  reviewRun?: string;
+  actionItem?: string;
+  approvedBy?: string;
+};
+export type WorkflowRun = {
+  id: string;
+  workflow: string;
+  revision: number;
+  digest: string;
+  trigger: {
+    kind: string;
+    eventKey: string;
+    burn?: string;
+    slos?: string[];
+    journeys?: string[];
+    startedBy?: string;
+    message?: string;
+  };
+  state: RunState;
+  steps: WorkflowRunStep[];
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+};
+
+export const runStateLabels: Record<RunState, string> = {
+  queued: "Queued",
+  running: "Running",
+  waiting_approval: "Waiting for approval",
+  succeeded: "Succeeded",
+  failed: "Failed",
+  cancelled: "Cancelled",
+};
+export const stepStateLabels: Record<StepState, string> = {
+  pending: "Not started",
+  running: "Running",
+  waiting_approval: "Waiting for approval",
+  succeeded: "Succeeded",
+  failed: "Failed",
+  skipped: "Skipped",
+};
+export const finished = (state: RunState) =>
+  state === "succeeded" || state === "failed" || state === "cancelled";
+
+export function triggerText(run: WorkflowRun): string {
+  const t = run.trigger;
+  switch (t.kind) {
+    case "manual":
+      return `Started by ${t.startedBy ?? "a person"}${t.burn ? " for a burn" : ""}`;
+    case "burnOpened":
+      return "A budget burn opened";
+    case "burnClosed":
+      return "A budget burn closed";
+    case "schedule":
+      return "On schedule";
+    case "budgetState":
+      return t.message ?? "A budget state changed";
+  }
+  return t.kind;
+}
+
+export function listRuns(
+  scope: RequestScope,
+  workflow = "",
+  signal?: AbortSignal,
+) {
+  const q = workflow ? `?workflow=${encodeURIComponent(workflow)}` : "";
+  return api<{ items: WorkflowRun[] }>(`/api/workflow-runs${q}`, scope, {
+    signal,
+  }).then((r) => r.items);
+}
+export function startRun(
+  scope: RequestScope,
+  workflow: string,
+  context: { burn?: string; slos?: string[] },
+) {
+  return api<WorkflowRun>(
+    `/api/workflow-definitions/${encodeURIComponent(workflow)}/runs`,
+    scope,
+    { method: "POST", body: JSON.stringify(context) },
+  );
+}
+export function approveStep(
+  scope: RequestScope,
+  run: WorkflowRun,
+  step: string,
+  reason: string,
+) {
+  return api<WorkflowRun>(
+    `/api/workflow-runs/${encodeURIComponent(run.id)}/steps/${encodeURIComponent(step)}/approve`,
+    scope,
+    {
+      method: "POST",
+      body: JSON.stringify({ expectedVersion: run.version, reason }),
+    },
+  );
+}
+export function cancelRun(scope: RequestScope, run: WorkflowRun) {
+  return api<WorkflowRun>(
+    `/api/workflow-runs/${encodeURIComponent(run.id)}/cancel`,
+    scope,
+    {
+      method: "POST",
+      body: JSON.stringify({ expectedVersion: run.version }),
+    },
+  );
 }

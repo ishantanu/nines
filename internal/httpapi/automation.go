@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/ishantanu/nines/internal/automation"
+
 	"github.com/ishantanu/nines/internal/model"
 )
 
@@ -59,4 +61,111 @@ func (a *Server) automationApprove(kind string) http.HandlerFunc {
 		}
 		write(w, 200, out)
 	}
+}
+
+func (a *Server) engine(w http.ResponseWriter, r *http.Request) *automation.Engine {
+	if a.Workspace.Automation == nil {
+		a.fail(w, r, model.ErrUnavailable)
+	}
+	return a.Workspace.Automation
+}
+
+func (a *Server) workflowRuns(w http.ResponseWriter, r *http.Request) {
+	e := a.engine(w, r)
+	if e == nil {
+		return
+	}
+	limit := 50
+	if v := r.URL.Query().Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 200 {
+			a.fail(w, r, model.Invalid("limit must be 1 to 200"))
+			return
+		}
+		limit = n
+	}
+	items, err := e.Runs.WorkflowRuns(r.Context(), r.URL.Query().Get("workflow"), limit)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	write(w, 200, map[string]any{"items": items})
+}
+
+func (a *Server) workflowRun(w http.ResponseWriter, r *http.Request) {
+	e := a.engine(w, r)
+	if e == nil {
+		return
+	}
+	run, err := e.Runs.WorkflowRun(r.Context(), r.PathValue("id"))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	write(w, 200, run)
+}
+
+// workflowStart runs a workflow's approved revision now. Naming a burn gives
+// the run that burn's context, as a test of a burn-triggered workflow.
+func (a *Server) workflowStart(w http.ResponseWriter, r *http.Request) {
+	e := a.engine(w, r)
+	if e == nil {
+		return
+	}
+	var req struct {
+		Burn     string   `json:"burn"`
+		SLOs     []string `json:"slos"`
+		Journeys []string `json:"journeys"`
+	}
+	if err := decode(w, r, &req); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	run, err := e.StartManual(r.Context(), r.PathValue("name"), req.Burn, req.SLOs, req.Journeys)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	write(w, 200, run)
+}
+
+func (a *Server) workflowStepApprove(w http.ResponseWriter, r *http.Request) {
+	e := a.engine(w, r)
+	if e == nil {
+		return
+	}
+	var req struct {
+		ExpectedVersion int64  `json:"expectedVersion"`
+		Reason          string `json:"reason"`
+	}
+	if err := decode(w, r, &req); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	run, err := e.Approve(r.Context(), r.PathValue("id"), r.PathValue("step"), req.ExpectedVersion, req.Reason)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	write(w, 200, run)
+}
+
+func (a *Server) workflowCancel(w http.ResponseWriter, r *http.Request) {
+	e := a.engine(w, r)
+	if e == nil {
+		return
+	}
+	var req struct {
+		ExpectedVersion int64 `json:"expectedVersion"`
+	}
+	if err := decode(w, r, &req); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	run, err := e.Cancel(r.Context(), r.PathValue("id"), req.ExpectedVersion)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	write(w, 200, run)
 }

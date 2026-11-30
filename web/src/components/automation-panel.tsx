@@ -16,6 +16,7 @@ import {
 } from "@/lib/automation";
 import { cn } from "@/lib/utils";
 import { SkillEditor, WorkflowEditor } from "./workflow-builder";
+import { TestRun, WorkflowRuns } from "./workflow-runs";
 
 function status(r: AutomationResource) {
   if (r.active?.revision === r.latest.revision)
@@ -46,6 +47,7 @@ export function AutomationPanel({
   const [creating, setCreating] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [error, setError] = useState("");
+  const [runsRefresh, setRunsRefresh] = useState(0);
   const noun = kind === "Workflow" ? "workflow" : "skill";
   useEffect(() => {
     const controller = new AbortController();
@@ -129,38 +131,32 @@ export function AutomationPanel({
             {error}
           </p>
         ) : null}
-        {creating || current ? (
-          kind === "Workflow" ? (
-            <WorkflowEditor
-              key={
-                current ? `${current.name}-${current.latest.revision}` : "new"
-              }
-              scope={scope}
-              initial={
-                current
-                  ? fromStored<WorkflowResource>(current.latest)
-                  : newWorkflow(project)
-              }
-              existing={current}
-              skills={skills}
-              journeys={journeys}
-              onSaved={saved}
-            />
-          ) : (
-            <SkillEditor
-              key={
-                current ? `${current.name}-${current.latest.revision}` : "new"
-              }
-              scope={scope}
-              initial={
-                current
-                  ? fromStored<SkillResource>(current.latest)
-                  : newSkill(project)
-              }
-              existing={current}
-              onSaved={saved}
-            />
-          )
+        {kind === "Workflow" && (creating || current) ? (
+          <WorkflowEditor
+            key={current ? `${current.name}-${current.latest.revision}` : "new"}
+            scope={scope}
+            initial={
+              current
+                ? fromStored<WorkflowResource>(current.latest)
+                : newWorkflow(project)
+            }
+            existing={current}
+            skills={skills}
+            journeys={journeys}
+            onSaved={saved}
+          />
+        ) : kind === "Skill" && (creating || current) ? (
+          <SkillEditor
+            key={current ? `${current.name}-${current.latest.revision}` : "new"}
+            scope={scope}
+            initial={
+              current
+                ? fromStored<SkillResource>(current.latest)
+                : newSkill(project)
+            }
+            existing={current}
+            onSaved={saved}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">
             Workflows run steps when something happens to your SLOs, with a
@@ -168,6 +164,34 @@ export function AutomationPanel({
             write it as YAML.
           </p>
         )}
+        {kind === "Workflow" && !creating && current ? (
+          <section
+            aria-labelledby="workflow-runs"
+            className="mt-6 space-y-4 border-t pt-4"
+          >
+            <h3 id="workflow-runs" className="text-sm font-medium">
+              Runs
+            </h3>
+            {current.active ? (
+              canEdit(scope) ? (
+                <TestRun
+                  scope={scope}
+                  workflow={current.name}
+                  onStarted={() => setRunsRefresh((n) => n + 1)}
+                />
+              ) : null
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                It runs once a revision is approved.
+              </p>
+            )}
+            <WorkflowRuns
+              scope={scope}
+              workflow={current.name}
+              refresh={runsRefresh}
+            />
+          </section>
+        ) : null}
       </Card>
     </div>
   );

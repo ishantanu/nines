@@ -37,7 +37,7 @@ func (s *Service) CreateRun(ctx context.Context, id string, in v1.CreateInvestig
 	if in.Mode != "" && in.Mode != "deterministic" && in.Mode != "model" || in.Mode != "model" && in.Question != "" || in.Mode == "model" && !validText(in.Question, 4000) {
 		return v1.InvestigationRun{}, model.Invalid("choose deterministic or model mode; model mode requires a question of 1–4000 UTF-8 bytes")
 	}
-	candidate := v1.InvestigationRun{Tenant: s.Platform.TenantID, ID: in.ID, InvestigationID: id, ReviewVersion: in.ExpectedVersion, RequestedBy: actor, Scope: review.Scope, Mode: in.Mode, Question: in.Question, Skill: in.Skill, SkillExplicit: in.Skill != nil}
+	candidate := v1.InvestigationRun{Tenant: s.Platform.TenantID, ID: in.ID, InvestigationID: id, ReviewVersion: in.ExpectedVersion, RequestedBy: actor, Scope: review.Scope, Mode: in.Mode, Question: in.Question, Skill: in.Skill, SkillExplicit: in.Skill != nil, TeamSkill: in.TeamSkill}
 	if old, err := s.Repository.ReadRun(ctx, id, in.ID); err == nil {
 		if !sameRun(old, candidate) {
 			return v1.InvestigationRun{}, ErrConflict

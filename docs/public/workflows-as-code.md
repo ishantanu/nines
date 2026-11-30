@@ -4,8 +4,6 @@
 
 Teams define their own reliability workflows and the agent skills those workflows run, as versioned `nines.dev/v1beta1` resources. Build them in the portal by drag and drop, or write them as YAML and save them with `nines plan` and `nines apply` or the API. Each one runs only after a person other than its author approves it.
 
-> **Status.** This release builds, saves, versions and approves Workflows and Skills. Running them comes in the next release; a saved workflow does not run yet.
-
 ## In the portal
 
 Open **Workflows** under Agent workflows.
@@ -91,12 +89,11 @@ Each step has an `id` and exactly one action:
 | `runSkill`             | Runs a Skill (or a built-in review skill) on a `question`. Its findings are untrusted.           |
 | `requireApproval`      | Waits for a person with the owner or editor role.                                                |
 | `addActionItem`        | Adds an action item to the triggering burn. Needs a `burnOpened` or `burnClosed` trigger.        |
-| `proposeJourneyChange` | Proposes a change to a journey. Applying it still needs its own approval.                        |
 | `notify`               | Sends a signed event to the tenant's [workflow webhook](workflow-webhooks.md). The destination is operator configuration; a workflow cannot choose it. |
 
-A step can depend on an earlier one with `if: {step: ID, outcome: succeeded | failed | findings}`.
+A step can depend on an earlier one with `if: {step: ID, outcome: succeeded | failed | findings}`. `findings` means a `runSkill` step's review reported something other than the SLO being within target, such as a target missed or missing evidence.
 
-No step runs shell commands, calls arbitrary URLs, picks credentials or destinations, or approves its own work.
+No step runs shell commands, calls arbitrary URLs, picks credentials or destinations, or approves its own work. Proposing a journey change is not a step: a workflow has no way to say what the change should be, so journey changes stay with [Create from a goal](intents.md) and people.
 
 ## Save and approve
 
@@ -123,3 +120,44 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "X-Nines-Tenant: $TENANT" \
   -d '{"digest":"DIGEST","reason":"Reviewed the steps and the skill."}' \
   "$NINES_URL/api/workflow-definitions/checkout-burn-triage/revisions/2/approve"
 ```
+
+## Runs
+
+When a workflow's trigger fires, Nines starts a run of its **approved** revision. Saving a new revision changes nothing until someone approves it; a run that already started keeps the revision, and the team skill revisions, it started with.
+
+- **Burns.** A `burnOpened` or `burnClosed` trigger starts one run per burn. The run's context is the burn's SLOs and journeys.
+- **Schedules.** A `schedule` trigger starts one run per matching minute, for the SLOs or journeys it names.
+- **Budget states.** A `budgetState` trigger checks each minute and starts a run when an SLO's error budget decision moves into a listed state. After a restart, the first check only notes each SLO's state, so a state that was already there does not fire.
+- **By hand.** Owners and editors start the approved revision with **Test run** on the workflow, or `POST /api/workflow-definitions/NAME/runs`, for a recent burn or for chosen SLOs. Its steps really run.
+
+Steps run in order:
+
+| Step | What happens |
+| --- | --- |
+| `captureEvidence` | Records the burn and each SLO's status, under a SHA-256 digest. |
+| `runSkill` | Opens a [reliability review](architecture.md) of the run's first SLO (or journey) and runs the skill on it. The review keeps the evidence and the skill's output; the step records a summary and whether it reported findings. Team skills and model reviews need a configured model; the built-in `evidence-check` does not. A burn no SLO covers has nothing to review, so the step fails and says so. |
+| `requireApproval` | The run waits. An owner or editor approves it, with an optional reason, and it continues. Agents and the workflow itself cannot. |
+| `addActionItem` | Adds the item to the triggering burn once, linked to the burn's SLOs. A run without a burn fails this step. |
+| `notify` | Sends a signed `workflow.notify` event to the tenant's [workflow webhook](workflow-webhooks.md), retrying up to five times with the same event ID. Without a configured webhook the step fails and says so. |
+
+- A step whose condition is not met is **skipped**. A failed step does not stop the run: later steps still run, so a step can handle the failure with `if: {outcome: failed}`. A run with any failed step ends **failed**; otherwise **succeeded**.
+- Owners and editors can **cancel** a run that has not finished. Steps already done stay done.
+- Runs are durable: they survive restarts, and replicas never run the same step twice. A review opened by a workflow keeps running only while that workflow still has an approved revision.
+- Each run shows on its workflow, and all team runs on the **Runs** tab, with each step's state and message and links to the review and the burn.
+
+```sh
+# Runs of one workflow, newest first.
+curl -H "Authorization: Bearer $TOKEN" -H "X-Nines-Tenant: $TENANT" "$NINES_URL/api/workflow-runs?workflow=checkout-burn-triage"
+
+# Start the approved revision for a burn.
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "X-Nines-Tenant: $TENANT" \
+  -d '{"burn":"BURN_ID"}' "$NINES_URL/api/workflow-definitions/checkout-burn-triage/runs"
+
+# Approve a waiting step, at the run's version.
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "X-Nines-Tenant: $TENANT" \
+  -d '{"expectedVersion":5,"reason":"Checked the review."}' \
+  "$NINES_URL/api/workflow-runs/RUN_ID/steps/approve/approve"
+```
+
+Runs report `nines.workflow.runs` and `nines.workflow.steps` with their durations; see [monitoring](deployment/monitoring.md).
+

@@ -45,6 +45,9 @@ type Service struct {
 	renamed    atomic.Pointer[string]
 	SourceKind string
 	Collector  Collector
+	// OnBurnEvent, when set, hears each budget burn that opens or closes,
+	// after it is stored. The workflow engine uses it to start runs.
+	OnBurnEvent func(context.Context, BurnEvent)
 	// WorkflowsEnabled turns on tenant Workflows and Skills (the workflows
 	// feature gate).
 	WorkflowsEnabled bool

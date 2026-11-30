@@ -45,7 +45,7 @@ test("new steps get unique IDs and say what they do", () => {
   expect(stepSummary(newStep("notify", []))).toBe(
     "Signed event to the webhook",
   );
-  expect(newStep("proposeJourneyChange", []).id).toBe("propose-journey-change");
+  expect(newStep("addActionItem", []).id).toBe("add-action-item");
 });
 
 test("ID lists drop blanks", () => {

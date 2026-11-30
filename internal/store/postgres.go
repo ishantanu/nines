@@ -24,6 +24,9 @@ var incidentsTable string
 //go:embed migrations/0003_automation.sql
 var automationTable string
 
+//go:embed migrations/0004_workflow_runs.sql
+var workflowRunsTable string
+
 // Migrations is the SLO store's schema history, applied in order and recorded
 // per tenant schema. Never edit or remove a released migration: append a new
 // one. TestReleasedMigrationsAreUnchanged enforces this.
@@ -31,6 +34,7 @@ var Migrations = []schema.Migration{
 	{ID: 1, Name: "alpha baseline", SQL: alphaBaseline},
 	{ID: 2, Name: "incidents", SQL: incidentsTable},
 	{ID: 3, Name: "automation", SQL: automationTable},
+	{ID: 4, Name: "workflow runs", SQL: workflowRunsTable},
 }
 
 type Postgres struct{ pool postgresDB }

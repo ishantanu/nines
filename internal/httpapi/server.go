@@ -133,6 +133,11 @@ func newSingle(s *service.Service, log *slog.Logger, workflows *workflow.Service
 		api.HandleFunc("GET "+path+"/{name}/revisions", a.automationRevisions(kind))
 		api.HandleFunc("POST "+path+"/{name}/revisions/{revision}/approve", a.automationApprove(kind))
 	}
+	api.HandleFunc("POST /api/workflow-definitions/{name}/runs", a.workflowStart)
+	api.HandleFunc("GET /api/workflow-runs", a.workflowRuns)
+	api.HandleFunc("GET /api/workflow-runs/{id}", a.workflowRun)
+	api.HandleFunc("POST /api/workflow-runs/{id}/steps/{step}/approve", a.workflowStepApprove)
+	api.HandleFunc("POST /api/workflow-runs/{id}/cancel", a.workflowCancel)
 	api.HandleFunc("GET /api/burns", a.incidentList)
 	api.HandleFunc("POST /api/burns/alerts", a.incidentAlerts)
 	api.HandleFunc("GET /api/burns/{id}", a.incidentGet)

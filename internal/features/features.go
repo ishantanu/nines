@@ -111,6 +111,7 @@ var routes = []struct{ prefix, id string }{
 	{"/api/workflows", "workflows"},
 	{"/api/workflow-definitions", "workflows"},
 	{"/api/skill-definitions", "workflows"},
+	{"/api/workflow-runs", "workflows"},
 	{"/api/visual-evaluations", "agent-evidence"},
 	{"/api/session-replays", "session-replay"},
 	{"/api/migrations", "migration"},

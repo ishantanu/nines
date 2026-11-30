@@ -122,34 +122,11 @@ func (d *Dispatcher) Once(ctx context.Context) (bool, error) {
 	delivered := true
 	code := ""
 	if Eligible(job.Record) {
-		body, e := json.Marshal(Envelope(job.Record))
-		if e != nil {
+		var e error
+		if code, e = d.post(ctx, Envelope(job.Record)); e != nil {
 			return true, e
 		}
-		stamp := fmt.Sprint(time.Now().Unix())
-		mac := hmac.New(sha256.New, []byte(d.Settings.Key))
-		_, _ = mac.Write([]byte(stamp + "."))
-		_, _ = mac.Write(body)
-		req, e := http.NewRequestWithContext(ctx, http.MethodPost, d.Settings.Endpoint, bytes.NewReader(body))
-		if e != nil {
-			return true, e
-		}
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("X-Nines-Event-Id", job.Record.ID)
-		req.Header.Set("X-Nines-Timestamp", stamp)
-		req.Header.Set("X-Nines-Signature", "v1="+hex.EncodeToString(mac.Sum(nil)))
-		resp, e := d.HTTP.Do(req)
-		if e != nil {
-			delivered = false
-			code = "transport_error"
-		} else {
-			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-			_ = resp.Body.Close()
-			if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-				delivered = false
-				code = fmt.Sprintf("http_%d", resp.StatusCode)
-			}
-		}
+		delivered = code == ""
 	}
 	// Persist completion despite caller cancellation after an external delivery.
 	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -162,6 +139,53 @@ func (d *Dispatcher) Once(ctx context.Context) (bool, error) {
 	}
 	return true, nil
 }
+
+// post signs and sends one event. It returns a failure code (transport_error
+// or http_NNN) when the receiver did not accept it, and an error only when
+// the request could not be built.
+func (d *Dispatcher) post(ctx context.Context, event Event) (string, error) {
+	body, err := json.Marshal(event)
+	if err != nil {
+		return "", err
+	}
+	stamp := fmt.Sprint(time.Now().Unix())
+	mac := hmac.New(sha256.New, []byte(d.Settings.Key))
+	_, _ = mac.Write([]byte(stamp + "."))
+	_, _ = mac.Write(body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.Settings.Endpoint, bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Nines-Event-Id", event.ID)
+	req.Header.Set("X-Nines-Timestamp", stamp)
+	req.Header.Set("X-Nines-Signature", "v1="+hex.EncodeToString(mac.Sum(nil)))
+	resp, err := d.HTTP.Do(req)
+	if err != nil {
+		return "transport_error", nil
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	_ = resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Sprintf("http_%d", resp.StatusCode), nil
+	}
+	return "", nil
+}
+
+// Send delivers one workflow event now, signed like journal events. The
+// caller retries; a retry keeps the event ID so receivers deduplicate.
+func (d *Dispatcher) Send(ctx context.Context, event Event) error {
+	event.APIVersion, event.Tenant = v1.APIVersion, d.Tenant
+	code, err := d.post(ctx, event)
+	if err != nil {
+		return err
+	}
+	if code != "" {
+		return errors.New("workflow webhook delivery failed: " + code)
+	}
+	return nil
+}
+
 func (d *Dispatcher) Run(ctx context.Context, log *slog.Logger) {
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
@@ -233,7 +257,7 @@ func Verify(body []byte, headers http.Header, key string, now time.Time, maxSkew
 	}
 	id, err := uuid.Parse(event.ID)
 	headerID, ok := one("X-Nines-Event-Id")
-	if err != nil || id.Version() != 4 || id.String() != event.ID || !ok || headerID != event.ID || event.APIVersion != v1.APIVersion || event.Tenant == "" || event.Conversation == "" || event.Action == "" || event.At.IsZero() {
+	if err != nil || id.Version() != 4 || id.String() != event.ID || !ok || headerID != event.ID || event.APIVersion != v1.APIVersion || event.Tenant == "" || (event.Conversation == "") == (event.WorkflowRun == "") || event.Action == "" || event.At.IsZero() {
 		return Event{}, errors.New("invalid webhook event")
 	}
 	return event, nil

@@ -11,6 +11,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { AutomationPanel } from "./automation-panel";
+import { WorkflowRuns } from "./workflow-runs";
 import {
   api,
   date,
@@ -480,7 +481,14 @@ export function Workflows({
       <TabsContent value="definitions">
         <AutomationPanel scope={scope} kind="Workflow" journeys={journeys} />
       </TabsContent>
-      <TabsContent value="workflows">
+      <TabsContent value="workflows" className="space-y-6">
+        <section aria-labelledby="team-runs" className="space-y-3">
+          <h2 id="team-runs" className="section-label">
+            Team workflow runs
+          </h2>
+          <WorkflowRuns scope={scope} refresh={refresh} />
+        </section>
+        <h2 className="section-label">Built-in runs</h2>
         {loading && !workflows.length ? (
           <p role="status" className="empty-state">
             Loading tenant workflows…

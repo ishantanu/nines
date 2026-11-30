@@ -14,4 +14,11 @@ type WorkflowEvent struct {
 	Version          int64     `json:"version"`
 	ChangeSetDigest  string    `json:"changeSetDigest,omitempty"`
 	ObservationState string    `json:"observationState,omitempty"`
+	// Workflow events, from a notify step: Action is workflow.notify and
+	// Conversation is empty.
+	Workflow    string `json:"workflow,omitempty"`
+	WorkflowRun string `json:"workflowRun,omitempty"`
+	Step        string `json:"step,omitempty"`
+	Burn        string `json:"burn,omitempty"`
+	Message     string `json:"message,omitempty"`
 }

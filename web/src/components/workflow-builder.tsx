@@ -722,35 +722,6 @@ function StepForm({
           </div>
         </div>
       ) : null}
-      {step.proposeJourneyChange ? (
-        <div className="space-y-1">
-          <Label htmlFor="step-journey">Journey</Label>
-          <NativeSelect
-            id="step-journey"
-            className={field}
-            value={step.proposeJourneyChange.journey}
-            onChange={(e) =>
-              onChange({
-                ...step,
-                proposeJourneyChange: { journey: e.target.value },
-              })
-            }
-          >
-            <option value="">Choose a journey</option>
-            {journeys.map((j) => (
-              <option
-                key={j.resource.manifest.metadata.name}
-                value={j.resource.manifest.metadata.name}
-              >
-                {j.resource.manifest.spec.displayName}
-              </option>
-            ))}
-          </NativeSelect>
-          <p className="text-xs text-muted-foreground">
-            The proposal still needs its own approval before it is applied.
-          </p>
-        </div>
-      ) : null}
       {step.notify ? (
         <div className="space-y-1">
           <Label htmlFor="step-message">Message</Label>

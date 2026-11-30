@@ -55,9 +55,6 @@ func (s *Service) validateAutomationReferences(ctx context.Context, d model.Defi
 		slos, journeys = append(slos, t.Schedule.SLOs...), append(journeys, t.Schedule.Journeys...)
 	}
 	for _, step := range spec.Steps {
-		if step.ProposeJourneyChange != nil {
-			journeys = append(journeys, step.ProposeJourneyChange.Journey)
-		}
 		if step.RunSkill != nil && !slices.Contains(model.BuiltinReviewSkills, step.RunSkill.Skill) {
 			st, err := s.automationStore()
 			if err != nil {

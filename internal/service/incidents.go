@@ -166,7 +166,7 @@ func (s *Service) ReconcileIncidents(ctx context.Context, id string) error {
 		return err
 	}
 	now := s.incidentNow()
-	return st.UpdateIncidents(ctx, closingQuiet(now, func(open []model.Incident) ([]model.Incident, error) {
+	return s.updateBurns(ctx, st, closingQuiet(now, func(open []model.Incident) ([]model.Incident, error) {
 		for _, i := range open {
 			if !i.HasSLO(id) {
 				continue
@@ -225,6 +225,43 @@ func (s *Service) ReconcileIncidents(ctx context.Context, id string) error {
 		i.Timeline = []model.IncidentEvent{{Time: opened, Kind: "opened", SLOID: id, Message: fmt.Sprintf("Opened by the critical burn alert on %s.", id)}}
 		return []model.Incident{i}, nil
 	}))
+}
+
+// BurnEvent is a budget burn opening or closing, for workflow triggers.
+type BurnEvent struct {
+	// Kind is burnOpened or burnClosed.
+	Kind string
+	Burn string
+}
+
+// updateBurns writes burns in one transaction and, once it has committed,
+// reports the burns it opened or closed to OnBurnEvent. A retried or
+// refused transaction reports nothing.
+func (s *Service) updateBurns(ctx context.Context, st store.IncidentStore, change func(open []model.Incident) ([]model.Incident, error)) error {
+	var events []BurnEvent
+	err := st.UpdateIncidents(ctx, func(open []model.Incident) ([]model.Incident, error) {
+		events = nil
+		wasOpen := map[string]bool{}
+		for _, i := range open {
+			wasOpen[i.ID] = true
+		}
+		writes, err := change(open)
+		for _, w := range writes {
+			switch {
+			case w.Revision == 1:
+				events = append(events, BurnEvent{Kind: "burnOpened", Burn: w.ID})
+			case w.State == model.IncidentResolved && wasOpen[w.ID]:
+				events = append(events, BurnEvent{Kind: "burnClosed", Burn: w.ID})
+			}
+		}
+		return writes, err
+	})
+	if err == nil && s.OnBurnEvent != nil {
+		for _, e := range events {
+			s.OnBurnEvent(ctx, e)
+		}
+	}
+	return err
 }
 
 // closingQuiet closes the open incidents whose alerts have all stayed clear
