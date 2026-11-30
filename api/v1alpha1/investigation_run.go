@@ -5,7 +5,9 @@ import "time"
 // InvestigationRun is a durable, bounded read-only job. Existing investigation
 // and declarative resource representations are unchanged.
 type InvestigationRun struct {
-	Skill                *ReviewSkillRef        `json:"skill,omitempty"`
+	Skill *ReviewSkillRef `json:"skill,omitempty"`
+	// TeamSkill is the tenant skill a workflow run pinned; Skill is its ref.
+	TeamSkill            *ReviewSkill           `json:"teamSkill,omitempty"`
 	SkillExplicit        bool                   `json:"skillExplicit,omitempty"`
 	SkillInputDigest     string                 `json:"skillInputDigest,omitempty"`
 	SkillResult          *ReviewSkillResult     `json:"skillResult,omitempty"`
@@ -64,11 +66,14 @@ type EvidenceFinding struct {
 	Message    string `json:"message"`
 }
 type CreateInvestigationRun struct {
-	Skill           *ReviewSkillRef `json:"skill,omitempty"`
-	Mode            string          `json:"mode,omitempty"`
-	Question        string          `json:"question,omitempty"`
-	ID              string          `json:"id"`
-	ExpectedVersion int64           `json:"expectedVersion"`
+	Skill *ReviewSkillRef `json:"skill,omitempty"`
+	// TeamSkill is set only by the server's workflow engine, never by a
+	// request body.
+	TeamSkill       *ReviewSkill `json:"-"`
+	Mode            string       `json:"mode,omitempty"`
+	Question        string       `json:"question,omitempty"`
+	ID              string       `json:"id"`
+	ExpectedVersion int64        `json:"expectedVersion"`
 }
 type CancelInvestigationRun struct {
 	ExpectedVersion int64 `json:"expectedVersion"`

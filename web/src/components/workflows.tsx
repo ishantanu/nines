@@ -2,7 +2,16 @@ import { useEffect, useState } from "react";
 import { NativeSelect } from "@/components/ui/select";
 import { parse } from "yaml";
 import { stringifyDefinition as stringify } from "@/lib/definition-yaml";
-import { BookOpen, Bot, FileCheck2, Plus, RefreshCw } from "lucide-react";
+import {
+  BookOpen,
+  Bot,
+  FileCheck2,
+  Plus,
+  RefreshCw,
+  Workflow,
+} from "lucide-react";
+import { AutomationPanel } from "./automation-panel";
+import { WorkflowRuns } from "./workflow-runs";
 import {
   api,
   date,
@@ -85,12 +94,12 @@ function WorkflowCreate({
       <DialogTrigger asChild>
         <Button size="sm">
           <Plus className="size-4" />
-          New workflow
+          Start a run
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Start workflow</DialogTitle>
+          <DialogTitle>Start a run</DialogTitle>
           <DialogDescription>
             Investigations inspect this tenant. Journey proposals capture a plan
             and wait for explicit approval before applying.
@@ -424,16 +433,20 @@ export function Workflows({
   }, [scope, refresh]);
   const chosen = workflows.find((w) => w.id === selected) ?? workflows[0];
   return (
-    <Tabs defaultValue="workflows">
+    <Tabs defaultValue="definitions">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <TabsList>
-          <TabsTrigger value="workflows">
-            <Bot className="mr-1 size-4" />
+          <TabsTrigger value="definitions">
+            <Workflow className="mr-1 size-4" />
             Workflows
           </TabsTrigger>
           <TabsTrigger value="skills">
             <BookOpen className="mr-1 size-4" />
             Skills
+          </TabsTrigger>
+          <TabsTrigger value="workflows">
+            <Bot className="mr-1 size-4" />
+            Runs
           </TabsTrigger>
         </TabsList>
         <div className="flex gap-2">
@@ -465,7 +478,17 @@ export function Workflows({
           {error}
         </p>
       ) : null}
-      <TabsContent value="workflows">
+      <TabsContent value="definitions">
+        <AutomationPanel scope={scope} kind="Workflow" journeys={journeys} />
+      </TabsContent>
+      <TabsContent value="workflows" className="space-y-6">
+        <section aria-labelledby="team-runs" className="space-y-3">
+          <h2 id="team-runs" className="section-label">
+            Team workflow runs
+          </h2>
+          <WorkflowRuns scope={scope} refresh={refresh} />
+        </section>
+        <h2 className="section-label">Built-in runs</h2>
         {loading && !workflows.length ? (
           <p role="status" className="empty-state">
             Loading tenant workflows…
@@ -512,7 +535,9 @@ export function Workflows({
           </Card>
         )}
       </TabsContent>
-      <TabsContent value="skills">
+      <TabsContent value="skills" className="space-y-6">
+        <AutomationPanel scope={scope} kind="Skill" journeys={journeys} />
+        <h2 className="section-label">Built-in skills</h2>
         {/* Top-aligned, so opening one skill's instructions does not stretch
             the card beside it into an empty panel. */}
         <div className="panel-grid items-start">

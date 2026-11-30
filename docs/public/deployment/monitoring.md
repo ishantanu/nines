@@ -27,6 +27,8 @@ OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production
 | Metric | `nines.tenant.registry.last_success` | | Unix time of the last successful registry pass. |
 | Metric | `nines.tenant.open.failures` | `stage` (open, schedule, mount), `error.class` | Registered tenants a process could not serve. |
 | Trace + metric | `nines.operation.duration`, `nines.operation.count` | `nines.operation` (such as `tenant.create`, `tenant.delete`, `workflow.approve`), `nines.tenant`, `outcome` | Platform and workflow operations, with database spans beneath them. |
+| Trace + metric | `nines.workflow.runs`, `nines.workflow.run.duration` | `nines.tenant`, `trigger`, `outcome` (succeeded, failed, cancelled) | Finished [workflow runs](../workflows-as-code.md#runs), with a `workflow.run` span for each step executed. |
+| Metric | `nines.workflow.steps`, `nines.workflow.step.duration` | `nines.tenant`, `action`, `outcome` (succeeded, failed, skipped) | Finished workflow steps; durations include waiting for approval. |
 | Trace + metric | `db.client.operation.duration` | | Every PostgreSQL query, including identity and tenant schemas. |
 | Metric | `go.goroutine.count`, `go.memory.used` | | Process health. |
 
@@ -38,5 +40,6 @@ Platform changes are also kept in the [platform audit history](../platform-admin
 - **Registry reconcile failing:** a rising `nines.tenant.reconcile{outcome="failed"}`. Usually the identity database is unreachable; already-served tenants keep working.
 - **A tenant cannot be served:** any increase in `nines.tenant.open.failures`. `stage` says where it failed and the server log names the tenant.
 - **Collection falling behind:** `nines.collector.schedule.lag` above your SLO step, per tenant. See [collectors](collectors.md).
+- **Workflows failing:** a rising `nines.workflow.steps{outcome="failed"}` for one `action`. The run's step message says why, for example no model or no webhook configured.
 - **Sign-in trouble:** a rising rate of 4xx or 5xx on `/auth/*` routes, such as `/auth/cli/exchange` or `/auth/local/{provider}/login`.
 - **Failed tenant deletions:** `nines.operation.count{nines.operation="tenant.delete",outcome="failed"}`. The tenant shows **Deletion incomplete** in the console until deleted again.

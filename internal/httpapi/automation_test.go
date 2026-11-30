@@ -5,8 +5,13 @@ import (
 	"io"
 	"log/slog"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
+
+	v1 "github.com/ishantanu/nines/api/v1alpha1"
+	"github.com/ishantanu/nines/internal/automation"
+	"github.com/ishantanu/nines/internal/model"
 
 	"github.com/ishantanu/nines/internal/features"
 	"github.com/ishantanu/nines/internal/service"
@@ -97,6 +102,15 @@ func TestWorkflowsAndSkillsAreSavedThenApprovedByAnotherPerson(t *testing.T) {
 		if w := call("viewer", "GET", "/api/workflow-definitions", "", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"displayName":"Weekly review"`) || strings.Contains(w.Body.String(), `"active"`) {
 			t.Fatal("an unapproved revision is active", w.Code, w.Body.String())
 		}
+		if w := call("ana", "GET", "/api/workflow-definitions", "", ""); !strings.Contains(w.Body.String(), `"canApprove":false`) {
+			t.Fatal("the author is offered approval", w.Body.String())
+		}
+		if w := call("ben", "GET", "/api/workflow-definitions", "", ""); !strings.Contains(w.Body.String(), `"canApprove":true`) {
+			t.Fatal("another editor is not offered approval", w.Body.String())
+		}
+		if w := call("agent", "GET", "/api/workflow-definitions", "", ""); !strings.Contains(w.Body.String(), `"canApprove":false`) {
+			t.Fatal("an agent is offered approval", w.Body.String())
+		}
 		approve := "/api/workflow-definitions/weekly-review/revisions/1/approve"
 		body := `{"digest":"` + saved.Digest + `","reason":"Read it."}`
 		for _, token := range []string{"agent", "viewer"} {
@@ -119,5 +133,100 @@ func TestWorkflowsAndSkillsAreSavedThenApprovedByAnotherPerson(t *testing.T) {
 		if w := call("viewer", "GET", "/api/skill-definitions/checkout-triage/revisions", "", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"revision":1`) {
 			t.Fatal(w.Code, w.Body.String())
 		}
+	}
+}
+
+func TestWorkflowRunsOverHTTP(t *testing.T) {
+	st := store.NewMemory()
+	svc := service.New(st, nil)
+	svc.WorkflowsEnabled = true
+	if err := svc.Create(t.Context(), model.SLO{ID: "checkout", Project: "shop", Name: "Checkout", Service: "api", Target: 0.99, WindowSeconds: 3600, StepSeconds: 60}); err != nil {
+		t.Fatal(err)
+	}
+	engine := &automation.Engine{Tenant: "alpha", Service: svc, Runs: st}
+	grants := []tenancy.Grant{{Token: "ana", Role: "editor"}, {Token: "ben", Role: "editor"}, {Token: "agent", Role: "agent"}, {Token: "viewer", Role: "viewer"}}
+	h, err := NewMulti([]Workspace{{Features: features.All(), ID: "alpha", Name: "Alpha", Service: svc, Grants: grants, Automation: engine}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(token, method, path, body, match string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer "+token)
+		r.Header.Set("Content-Type", "application/json")
+		if strings.HasPrefix(path, "/api/resources/") {
+			r.Header.Set("Content-Type", "application/yaml")
+		}
+		if match != "" {
+			r.Header.Set("If-Match", match)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	manifest := `apiVersion: nines.dev/v1beta1
+kind: Workflow
+metadata: {name: check, project: shop}
+spec:
+  displayName: Check
+  trigger:
+    manual: {}
+  steps:
+    - id: evidence
+      captureEvidence: {}
+    - id: approve
+      requireApproval: {}
+`
+	w := call("ana", "POST", "/api/resources/apply", manifest, `"0"`)
+	var saved struct {
+		Digest string `json:"digest"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &saved) != nil {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := call("ana", "POST", "/api/workflow-definitions/check/runs", `{"slos":["checkout"]}`, ""); w.Code != 400 || !strings.Contains(w.Body.String(), "no approved revision") {
+		t.Fatal("an unapproved workflow started", w.Code, w.Body.String())
+	}
+	if w := call("ben", "POST", "/api/workflow-definitions/check/revisions/1/approve", `{"digest":"`+saved.Digest+`"}`, ""); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	for _, token := range []string{"agent", "viewer"} {
+		if w := call(token, "POST", "/api/workflow-definitions/check/runs", `{}`, ""); w.Code != 403 {
+			t.Fatalf("%s started a workflow: %d", token, w.Code)
+		}
+	}
+	if w := call("ana", "POST", "/api/workflow-definitions/check/runs", `{"slos":["missing"]}`, ""); w.Code != 400 {
+		t.Fatal("a run named an unknown SLO", w.Code)
+	}
+	w = call("ana", "POST", "/api/workflow-definitions/check/runs", `{"slos":["checkout"]}`, "")
+	var run v1.WorkflowRun
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &run) != nil || run.State != "queued" || run.Trigger.Kind != "manual" {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	engine.Work(t.Context())
+	w = call("viewer", "GET", "/api/workflow-runs/"+run.ID, "", "")
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &run) != nil || run.State != "waiting_approval" {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	approve := "/api/workflow-runs/" + run.ID + "/steps/approve/approve"
+	body := `{"expectedVersion":` + strconv.FormatInt(run.Version, 10) + `}`
+	for _, token := range []string{"agent", "viewer"} {
+		if w := call(token, "POST", approve, body, ""); w.Code != 403 {
+			t.Fatalf("%s approved a workflow step: %d", token, w.Code)
+		}
+	}
+	if w := call("ana", "POST", approve, body, ""); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	engine.Work(t.Context())
+	if w := call("viewer", "GET", "/api/workflow-runs?workflow=check", "", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"state":"succeeded"`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := call("viewer", "GET", "/api/workflow-runs?limit=0", "", ""); w.Code != 400 {
+		t.Fatal("bad limit accepted", w.Code)
+	}
+	w = call("ana", "POST", "/api/workflow-definitions/check/runs", `{"slos":["checkout"]}`, "")
+	_ = json.Unmarshal(w.Body.Bytes(), &run)
+	if w := call("ana", "POST", "/api/workflow-runs/"+run.ID+"/cancel", `{"expectedVersion":`+strconv.FormatInt(run.Version, 10)+`}`, ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"state":"cancelled"`) {
+		t.Fatal(w.Code, w.Body.String())
 	}
 }

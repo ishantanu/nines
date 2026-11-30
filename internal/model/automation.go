@@ -145,7 +145,7 @@ func (t v1alpha1Trigger) validate() error {
 
 func stepActions(s v1alpha1.WorkflowStep) int {
 	n := 0
-	for _, set := range []bool{s.CaptureEvidence != nil, s.RunSkill != nil, s.RequireApproval != nil, s.AddActionItem != nil, s.ProposeJourneyChange != nil, s.Notify != nil} {
+	for _, set := range []bool{s.CaptureEvidence != nil, s.RunSkill != nil, s.RequireApproval != nil, s.AddActionItem != nil, s.Notify != nil} {
 		if set {
 			n++
 		}
@@ -178,7 +178,7 @@ func (w Workflow) Validate() error {
 			return Invalid("%s: each step needs a unique id of lowercase letters, digits and hyphens", where)
 		}
 		if stepActions(s) != 1 {
-			return Invalid("step %s: set exactly one of captureEvidence, runSkill, requireApproval, addActionItem, proposeJourneyChange or notify", s.ID)
+			return Invalid("step %s: set exactly one of captureEvidence, runSkill, requireApproval, addActionItem or notify", s.ID)
 		}
 		if s.If != nil && (!seen[s.If.Step] || !slices.Contains(outcomes, s.If.Outcome)) {
 			return Invalid("step %s: if must name an earlier step and an outcome of %s", s.ID, strings.Join(outcomes, ", "))
@@ -203,10 +203,6 @@ func (w Workflow) Validate() error {
 			a := s.AddActionItem
 			if !text(a.Title, 1, 300) || !text(a.Owner, 0, 200) || !slices.Contains([]string{v1alpha1.ActionPrevent, v1alpha1.ActionDetect, v1alpha1.ActionMitigate}, a.Kind) {
 				return Invalid("step %s: addActionItem needs a title of at most 300 bytes and a kind of prevent, detect or mitigate", s.ID)
-			}
-		case s.ProposeJourneyChange != nil:
-			if !identifier.MatchString(s.ProposeJourneyChange.Journey) {
-				return Invalid("step %s: proposeJourneyChange.journey must name a journey", s.ID)
 			}
 		case s.Notify != nil:
 			if !text(s.Notify.Message, 0, 500) {
@@ -280,14 +276,15 @@ func cronField(f string, lo, hi int) ([]bool, bool) {
 
 // AutomationRevision is the stored form of one Workflow or Skill revision.
 type AutomationRevision struct {
-	Kind     string                       `json:"kind"`
-	Name     string                       `json:"name"`
-	Revision int64                        `json:"revision"`
-	Digest   string                       `json:"digest"`
-	Manifest json.RawMessage              `json:"manifest"`
-	SavedAt  time.Time                    `json:"savedAt"`
-	SavedBy  string                       `json:"savedBy"`
-	Approval *v1alpha1.AutomationApproval `json:"approval,omitempty"`
+	Kind        string                       `json:"kind"`
+	Name        string                       `json:"name"`
+	Revision    int64                        `json:"revision"`
+	Digest      string                       `json:"digest"`
+	Manifest    json.RawMessage              `json:"manifest"`
+	SavedAt     time.Time                    `json:"savedAt"`
+	SavedBy     string                       `json:"savedBy"`
+	SavedByName string                       `json:"savedByName,omitempty"`
+	Approval    *v1alpha1.AutomationApproval `json:"approval,omitempty"`
 }
 
 // ErrSelfApproval refuses an approval by the revision's author.

@@ -621,3 +621,27 @@ func TestCoverageGapsKeepTheirOwnActionItem(t *testing.T) {
 		t.Fatal("an SLO alert did not mark the burn alerted", c)
 	}
 }
+
+// Workflows hear a burn open once and close once, after it is stored.
+func TestBurnEventsReachWorkflows(t *testing.T) {
+	f := newIncidentFixture(t)
+	f.slo("checkout")
+	var events []service.BurnEvent
+	f.svc.OnBurnEvent = func(_ context.Context, e service.BurnEvent) { events = append(events, e) }
+	f.alert("checkout", "fast-burn", true)
+	f.alert("checkout", "fast-burn", true)
+	f.now = f.now.Add(5 * time.Minute)
+	f.alert("checkout", "fast-burn", false)
+	f.now = f.now.Add(time.Hour)
+	f.alert("checkout", "slow-burn", false)
+	id := f.incidents()[0].ID
+	if len(events) != 2 || events[0] != (service.BurnEvent{Kind: "burnOpened", Burn: id}) || events[1] != (service.BurnEvent{Kind: "burnClosed", Burn: id}) {
+		t.Fatalf("%+v", events)
+	}
+	if _, err := f.svc.IngestSignals(context.Background(), "pagerduty", []service.Signal{page("P7", true)}); err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 3 || events[2].Kind != "burnOpened" {
+		t.Fatalf("a page did not open a burn event: %+v", events)
+	}
+}

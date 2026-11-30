@@ -27,6 +27,10 @@ Events contain an ID, tenant and conversation identifiers, audit action and outc
 - Retries preserve the event ID but can have a new timestamp and signature. Rotating a signing key does not replay delivered events. Changing the endpoint creates a new delivery target and may resend events since the cutoff.
 - Failures are recorded for retry and logged without the destination or payload. This version has no delivery-status dashboard, automatic GitHub dispatch, native chat adapter, or generic subscription API.
 
+### Workflow notifications
+
+A [workflow's](workflows-as-code.md) `notify` step sends an event with `action` `workflow.notify`, `outcome` `sent`, and the fields `workflow`, `workflowRun`, `step`, `message` and, for a run started by a burn, `burn`. It has no `conversation`. It is signed the same way. A retried delivery keeps its event ID, so deduplicate on it as for other events.
+
 ## Verify a request
 
 Nines sends JSON with `X-Nines-Event-Id`, `X-Nines-Timestamp` (Unix seconds) and `X-Nines-Signature` (`v1=` followed by a lowercase hexadecimal HMAC-SHA256). The signed bytes are the ASCII timestamp, a period, then the exact request body. Enforce a body limit before reading and reject stale timestamps. The Go client provides a verifier:

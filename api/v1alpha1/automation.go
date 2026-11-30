@@ -87,13 +87,12 @@ type WorkflowStep struct {
 	ID string `json:"id" yaml:"id"`
 	// If names an earlier step and the outcome it needs: succeeded, failed
 	// or findings (the step reported at least one finding).
-	If                   *StepCondition       `json:"if,omitempty" yaml:"if,omitempty"`
-	CaptureEvidence      *CaptureEvidenceStep `json:"captureEvidence,omitempty" yaml:"captureEvidence,omitempty"`
-	RunSkill             *RunSkillStep        `json:"runSkill,omitempty" yaml:"runSkill,omitempty"`
-	RequireApproval      *RequireApprovalStep `json:"requireApproval,omitempty" yaml:"requireApproval,omitempty"`
-	AddActionItem        *AddActionItemStep   `json:"addActionItem,omitempty" yaml:"addActionItem,omitempty"`
-	ProposeJourneyChange *ProposeJourneyStep  `json:"proposeJourneyChange,omitempty" yaml:"proposeJourneyChange,omitempty"`
-	Notify               *NotifyStep          `json:"notify,omitempty" yaml:"notify,omitempty"`
+	If              *StepCondition       `json:"if,omitempty" yaml:"if,omitempty"`
+	CaptureEvidence *CaptureEvidenceStep `json:"captureEvidence,omitempty" yaml:"captureEvidence,omitempty"`
+	RunSkill        *RunSkillStep        `json:"runSkill,omitempty" yaml:"runSkill,omitempty"`
+	RequireApproval *RequireApprovalStep `json:"requireApproval,omitempty" yaml:"requireApproval,omitempty"`
+	AddActionItem   *AddActionItemStep   `json:"addActionItem,omitempty" yaml:"addActionItem,omitempty"`
+	Notify          *NotifyStep          `json:"notify,omitempty" yaml:"notify,omitempty"`
 }
 type StepCondition struct {
 	Step    string `json:"step" yaml:"step"`
@@ -113,9 +112,6 @@ type AddActionItemStep struct {
 	Kind  string `json:"kind" yaml:"kind"`
 	Owner string `json:"owner,omitempty" yaml:"owner,omitempty"`
 }
-type ProposeJourneyStep struct {
-	Journey string `json:"journey" yaml:"journey"`
-}
 
 // NotifyStep sends a signed event to the tenant's configured workflow
 // webhook. The destination is operator configuration, never chosen here.
@@ -132,12 +128,15 @@ type AutomationRevision struct {
 	Manifest any       `json:"manifest"`
 	SavedAt  time.Time `json:"savedAt"`
 	SavedBy  string    `json:"savedBy"`
+	// SavedByName is the author's display name, when known.
+	SavedByName string `json:"savedByName,omitempty"`
 	// Approval is set once a person other than the author approved this
 	// revision; the newest approved revision is the active one.
 	Approval *AutomationApproval `json:"approval,omitempty"`
 }
 type AutomationApproval struct {
 	By     string    `json:"by"`
+	ByName string    `json:"byName,omitempty"`
 	At     time.Time `json:"at"`
 	Reason string    `json:"reason,omitempty"`
 }
@@ -150,4 +149,65 @@ type AutomationResource struct {
 	DisplayName string              `json:"displayName"`
 	Latest      AutomationRevision  `json:"latest"`
 	Active      *AutomationRevision `json:"active,omitempty"`
+	// CanApprove says whether the caller may approve the latest revision:
+	// an owner or editor other than its author, before anyone has.
+	CanApprove bool `json:"canApprove"`
+}
+
+// WorkflowRun is one execution of a Workflow, pinned to the revision that
+// was active when its trigger fired.
+type WorkflowRun struct {
+	ID       string             `json:"id"`
+	Workflow string             `json:"workflow"`
+	Revision int64              `json:"revision"`
+	Digest   string             `json:"digest"`
+	Trigger  WorkflowRunTrigger `json:"trigger"`
+	// State is queued, running, waiting_approval, succeeded, failed or
+	// cancelled.
+	State     string            `json:"state"`
+	Steps     []WorkflowRunStep `json:"steps"`
+	Spec      WorkflowSpec      `json:"spec"`
+	Skills    []PinnedSkill     `json:"skills,omitempty"`
+	CreatedAt time.Time         `json:"createdAt"`
+	UpdatedAt time.Time         `json:"updatedAt"`
+	Version   int64             `json:"version"`
+}
+
+// WorkflowRunTrigger says what started a run and what it is about.
+type WorkflowRunTrigger struct {
+	Kind      string   `json:"kind"`
+	EventKey  string   `json:"eventKey"`
+	Burn      string   `json:"burn,omitempty"`
+	SLOs      []string `json:"slos,omitempty"`
+	Journeys  []string `json:"journeys,omitempty"`
+	StartedBy string   `json:"startedBy,omitempty"`
+	Message   string   `json:"message,omitempty"`
+}
+
+// PinnedSkill is the team skill revision a run uses.
+type PinnedSkill struct {
+	Name     string `json:"name"`
+	Revision int64  `json:"revision"`
+	Digest   string `json:"digest"`
+}
+
+// WorkflowRunStep records one step: pending, running, waiting_approval,
+// succeeded, failed or skipped.
+type WorkflowRunStep struct {
+	ID         string     `json:"id"`
+	Action     string     `json:"action"`
+	State      string     `json:"state"`
+	StartedAt  *time.Time `json:"startedAt,omitempty"`
+	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+	Attempts   int        `json:"attempts,omitempty"`
+	// Findings is set when a skill's review reported something other than
+	// the SLO being within target; an if step can depend on it.
+	Findings       bool   `json:"findings,omitempty"`
+	Message        string `json:"message,omitempty"`
+	EvidenceDigest string `json:"evidenceDigest,omitempty"`
+	Review         string `json:"review,omitempty"`
+	ReviewRun      string `json:"reviewRun,omitempty"`
+	ActionItem     string `json:"actionItem,omitempty"`
+	ApprovedBy     string `json:"approvedBy,omitempty"`
+	Error          string `json:"error,omitempty"`
 }

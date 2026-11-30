@@ -18,6 +18,7 @@ import (
 	"reflect"
 
 	v1 "github.com/ishantanu/nines/api/v1alpha1"
+	"github.com/ishantanu/nines/internal/automation"
 	"github.com/ishantanu/nines/internal/datasources"
 	"github.com/ishantanu/nines/internal/features"
 	"github.com/ishantanu/nines/internal/identity"
@@ -52,7 +53,9 @@ type Workspace struct {
 	// the legacy local single-workspace mode; it never expands a token grant.
 	Anonymous bool
 	Workflows *workflow.Service
-	Identity  *identity.Service
+	// Automation runs tenant workflows; nil when the store cannot keep runs.
+	Automation *automation.Engine
+	Identity   *identity.Service
 	// GitOps is nil unless the tenant configures Git delivery.
 	GitOps GitDelivery
 	// Features turns gated experimental capabilities on; the zero value offers
@@ -121,6 +124,12 @@ func (t *tenantSet) mount(workspace Workspace) error {
 		}
 		t.investigationRepos[inv.Repository] = true
 		inv.AuthorizeRun = func(ctx context.Context, actor v1.InvestigationActor) error {
+			if actor.Kind == "workflow" {
+				if automation.AuthorizeWorkflow(ctx, workspace.Service, actor) != nil {
+					return investigation.ErrForbidden
+				}
+				return nil
+			}
 			if actor.Kind == "api_token" {
 				for _, g := range workspace.Grants {
 					sum := sha256.Sum256([]byte("Bearer " + g.Token))
@@ -654,6 +663,10 @@ func allowed(role string, r *http.Request) bool {
 	if role == "editor" {
 		// A person approves a workflow or skill revision; agents cannot.
 		if (strings.HasPrefix(r.URL.Path, "/api/workflow-definitions/") || strings.HasPrefix(r.URL.Path, "/api/skill-definitions/")) && strings.HasSuffix(r.URL.Path, "/approve") {
+			return true
+		}
+		// People start workflows, approve their steps and cancel their runs.
+		if strings.HasPrefix(r.URL.Path, "/api/workflow-definitions/") && strings.HasSuffix(r.URL.Path, "/runs") || strings.HasPrefix(r.URL.Path, "/api/workflow-runs/") && (strings.HasSuffix(r.URL.Path, "/approve") || strings.HasSuffix(r.URL.Path, "/cancel")) {
 			return true
 		}
 		// Alert intake, and the links and action items people keep on a

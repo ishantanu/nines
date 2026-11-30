@@ -55,9 +55,6 @@ func (s *Service) validateAutomationReferences(ctx context.Context, d model.Defi
 		slos, journeys = append(slos, t.Schedule.SLOs...), append(journeys, t.Schedule.Journeys...)
 	}
 	for _, step := range spec.Steps {
-		if step.ProposeJourneyChange != nil {
-			journeys = append(journeys, step.ProposeJourneyChange.Journey)
-		}
 		if step.RunSkill != nil && !slices.Contains(model.BuiltinReviewSkills, step.RunSkill.Skill) {
 			st, err := s.automationStore()
 			if err != nil {
@@ -128,13 +125,13 @@ func (s *Service) applyAutomation(ctx context.Context, d model.Definition, expec
 	if err != nil {
 		return ResourceRevision{}, err
 	}
-	next := model.AutomationRevision{Kind: d.Kind(), Name: d.Metadata().Name, Digest: model.DefinitionDigest(d.Manifest()), Manifest: b, SavedAt: s.Now().UTC(), SavedBy: actor.Subject}
+	next := model.AutomationRevision{Kind: d.Kind(), Name: d.Metadata().Name, Digest: model.DefinitionDigest(d.Manifest()), Manifest: b, SavedAt: s.Now().UTC(), SavedBy: actor.Subject, SavedByName: actor.Name}
 	r, err := st.SaveAutomation(ctx, next, expected)
 	return ResourceRevision{json.RawMessage(r.Manifest), r.Revision, r.Digest}, err
 }
 
 func automationRevision(r model.AutomationRevision) v1.AutomationRevision {
-	return v1.AutomationRevision{Kind: r.Kind, Name: r.Name, Revision: r.Revision, Digest: r.Digest, Manifest: json.RawMessage(r.Manifest), SavedAt: r.SavedAt, SavedBy: r.SavedBy, Approval: r.Approval}
+	return v1.AutomationRevision{Kind: r.Kind, Name: r.Name, Revision: r.Revision, Digest: r.Digest, Manifest: json.RawMessage(r.Manifest), SavedAt: r.SavedAt, SavedBy: r.SavedBy, SavedByName: r.SavedByName, Approval: r.Approval}
 }
 
 func automationResource(list []model.AutomationRevision) v1.AutomationResource {
@@ -179,9 +176,12 @@ func (s *Service) Automations(ctx context.Context, kind string) ([]v1.Automation
 	if err != nil {
 		return nil, err
 	}
+	caller, _ := tenancy.FromContext(ctx)
 	out := []v1.AutomationResource{}
 	for _, list := range all {
-		out = append(out, automationResource(list))
+		r := automationResource(list)
+		r.CanApprove = (caller.Role == "owner" || caller.Role == "editor") && caller.Subject != "" && caller.Subject != r.Latest.SavedBy && r.Latest.Approval == nil
+		out = append(out, r)
 	}
 	return out, nil
 }
@@ -227,6 +227,6 @@ func (s *Service) ApproveAutomation(ctx context.Context, kind, name string, revi
 	if err != nil {
 		return v1.AutomationRevision{}, err
 	}
-	r, err := st.ApproveAutomation(ctx, kind, name, revision, digest, v1.AutomationApproval{By: actor.Subject, At: s.Now().UTC(), Reason: strings.TrimSpace(reason)})
+	r, err := st.ApproveAutomation(ctx, kind, name, revision, digest, v1.AutomationApproval{By: actor.Subject, ByName: actor.Name, At: s.Now().UTC(), Reason: strings.TrimSpace(reason)})
 	return automationRevision(r), err
 }

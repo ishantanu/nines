@@ -307,6 +307,10 @@ func startTenantWorkers(parent context.Context, runtime tenantRuntime, demo bool
 	workers.Go(func() { reviews.RunWorker(ctx, tenantLog) })
 	wf := runtime.Workspace.Workflows
 	workers.Go(func() { runWorkflowRecovery(ctx, wf, tenantLog) })
+	if engine := runtime.Workspace.Automation; engine != nil && svc.WorkflowsEnabled {
+		engine.Log = tenantLog
+		workers.Go(func() { engine.Run(ctx) })
+	}
 	if demo {
 		workers.Go(func() { runDemo(ctx, svc, tenantLog) })
 	}

@@ -19,18 +19,40 @@ func skillInputDigest(r v1.InvestigationRun) string {
 	b, _ := json.Marshal(skillInput(r))
 	return reviewskills.Digest(b)
 }
+
+// lookupSkill returns a run's skill: the team skill it pinned, checked
+// against its digest, or a built-in skill by its exact ref.
+func lookupSkill(r v1.InvestigationRun) (v1.ReviewSkill, error) {
+	if r.TeamSkill != nil {
+		if !reviewskills.TeamDigestValid(*r.TeamSkill) || reviewskills.Ref(*r.TeamSkill) != *r.Skill {
+			return v1.ReviewSkill{}, reviewskills.ErrUnavailable
+		}
+		return *r.TeamSkill, nil
+	}
+	return reviewskills.Get(*r.Skill)
+}
+func validateSkill(r v1.InvestigationRun, output bool, value any) error {
+	if r.TeamSkill != nil {
+		s, err := lookupSkill(r)
+		if err != nil {
+			return err
+		}
+		return reviewskills.ValidateSkill(s, output, value)
+	}
+	return reviewskills.Validate(*r.Skill, output, value)
+}
 func checkSkill(r v1.InvestigationRun) error {
 	if r.Skill == nil {
 		return nil
 	} // Pre-skill durable runs retain their exact execution contract.
-	s, err := reviewskills.Get(*r.Skill)
+	s, err := lookupSkill(r)
 	if err != nil {
 		return rm.Failure("skill_unavailable")
 	}
 	if s.Spec.Mode != runMode(r.Mode) || !slices.Contains(s.Spec.ScopeKinds, r.Scope.Kind) || r.SkillInputDigest != skillInputDigest(r) {
 		return rm.Failure("skill_input_invalid")
 	}
-	if reviewskills.Validate(*r.Skill, false, skillInput(r)) != nil {
+	if validateSkill(r, false, skillInput(r)) != nil {
 		return rm.Failure("skill_input_invalid")
 	}
 	return nil
@@ -45,7 +67,7 @@ func skillTools(r v1.InvestigationRun) ([]rm.Tool, string, error) {
 	if r.Skill == nil {
 		return reviewTools, reviewInstruction, nil
 	}
-	skill, err := reviewskills.Get(*r.Skill)
+	skill, err := lookupSkill(r)
 	if err != nil {
 		return nil, "", rm.Failure("skill_unavailable")
 	}
@@ -64,7 +86,7 @@ func skillAllows(r v1.InvestigationRun, tool string) bool {
 	if r.Skill == nil {
 		return true
 	}
-	s, err := reviewskills.Get(*r.Skill)
+	s, err := lookupSkill(r)
 	return err == nil && slices.Contains(s.Spec.ToolAllowlist, tool)
 }
 func completedToolNames(r v1.InvestigationRun) []string {
@@ -93,7 +115,7 @@ func validateSkillOutput(r v1.InvestigationRun, value any) error {
 	if err := skillEvidence(r); err != nil {
 		return err
 	}
-	skill, err := reviewskills.Get(*r.Skill)
+	skill, err := lookupSkill(r)
 	if err != nil {
 		return rm.Failure("skill_unavailable")
 	}
@@ -103,7 +125,7 @@ func validateSkillOutput(r v1.InvestigationRun, value any) error {
 			return rm.Failure("skill_evidence_missing")
 		}
 	}
-	if reviewskills.Validate(*r.Skill, true, value) != nil {
+	if validateSkill(r, true, value) != nil {
 		return rm.Failure("skill_output_invalid")
 	}
 	return nil

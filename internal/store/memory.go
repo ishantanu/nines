@@ -25,6 +25,7 @@ type Memory struct {
 	deliveries     map[string]model.Delivery
 	incidents      map[string]model.Incident
 	automation     map[string][]model.AutomationRevision
+	workflowRuns   map[string]workflowRunRow
 }
 
 func NewMemory() *Memory {
