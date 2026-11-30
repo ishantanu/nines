@@ -24,6 +24,7 @@ type Memory struct {
 	records        map[string]model.Record
 	deliveries     map[string]model.Delivery
 	incidents      map[string]model.Incident
+	automation     map[string][]model.AutomationRevision
 }
 
 func NewMemory() *Memory {

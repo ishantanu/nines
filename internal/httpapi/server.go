@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	v1 "github.com/ishantanu/nines/api/v1alpha1"
 	"github.com/ishantanu/nines/internal/features"
 	"github.com/ishantanu/nines/internal/gitops"
 	"github.com/ishantanu/nines/internal/intentflow"
@@ -127,6 +128,11 @@ func newSingle(s *service.Service, log *slog.Logger, workflows *workflow.Service
 		})
 	})
 	api.HandleFunc("GET /api/visual-evaluations/capabilities", a.visualCapabilities)
+	for path, kind := range map[string]string{"/api/workflow-definitions": v1.WorkflowKind, "/api/skill-definitions": v1.SkillKind} {
+		api.HandleFunc("GET "+path, a.automationList(kind))
+		api.HandleFunc("GET "+path+"/{name}/revisions", a.automationRevisions(kind))
+		api.HandleFunc("POST "+path+"/{name}/revisions/{revision}/approve", a.automationApprove(kind))
+	}
 	api.HandleFunc("GET /api/burns", a.incidentList)
 	api.HandleFunc("POST /api/burns/alerts", a.incidentAlerts)
 	api.HandleFunc("GET /api/burns/{id}", a.incidentGet)

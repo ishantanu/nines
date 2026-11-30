@@ -109,6 +109,8 @@ var routes = []struct{ prefix, id string }{
 	{"/api/review-skills", "reliability-reviews"},
 	{"/api/action-items", "burns"},
 	{"/api/workflows", "workflows"},
+	{"/api/workflow-definitions", "workflows"},
+	{"/api/skill-definitions", "workflows"},
 	{"/api/visual-evaluations", "agent-evidence"},
 	{"/api/session-replays", "session-replay"},
 	{"/api/migrations", "migration"},

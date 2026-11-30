@@ -121,6 +121,7 @@ func run(log *slog.Logger) error {
 	prepare := func(workspace *httpapi.Workspace) {
 		workspace.Features = gates
 		workspace.Service.IncidentsEnabled = gates.Enabled("burns")
+		workspace.Service.WorkflowsEnabled = gates.Enabled("workflows")
 		if sharedTemplates != nil {
 			workspace.Templates = sharedTemplates
 		}

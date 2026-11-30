@@ -46,6 +46,12 @@ func (s *Service) PlanDefinition(ctx context.Context, d model.Definition) (Resou
 }
 
 func (s *Service) planDefinition(ctx context.Context, d model.Definition) (ResourcePlan, error) {
+	if d.Workflow != nil || d.Skill != nil {
+		if !s.WorkflowsEnabled {
+			return ResourcePlan{}, model.Invalid("Workflows and Skills need the workflows feature (NINES_FEATURES=workflows)")
+		}
+		return s.planAutomation(ctx, d)
+	}
 	if d.Binding != nil || d.DependencyMap != nil {
 		return s.planTopology(ctx, d)
 	}
@@ -146,6 +152,12 @@ func (s *Service) ApplyDefinition(ctx context.Context, d model.Definition, expec
 	}
 	if expected < 0 {
 		return ResourceRevision{}, model.Invalid("expected revision must be nonnegative")
+	}
+	if d.Workflow != nil || d.Skill != nil {
+		if !s.WorkflowsEnabled {
+			return ResourceRevision{}, model.Invalid("Workflows and Skills need the workflows feature (NINES_FEATURES=workflows)")
+		}
+		return s.applyAutomation(ctx, d, expected)
 	}
 	if d.Binding != nil || d.DependencyMap != nil {
 		return s.applyTopology(ctx, d, expected)
@@ -305,6 +317,10 @@ func (s *Service) ExportYAML(ctx context.Context, d model.Definition, apiVersion
 		out = v1beta1.BindingFromHub(v1.MeasurementBinding(*d.Binding))
 	case d.DependencyMap != nil:
 		out = v1beta1.DependencyMapFromHub(v1.ServiceDependencyMap(*d.DependencyMap))
+	case d.Workflow != nil:
+		out = v1beta1.WorkflowFromHub(v1.Workflow(*d.Workflow))
+	case d.Skill != nil:
+		out = v1beta1.SkillFromHub(v1.Skill(*d.Skill))
 	default:
 		return nil, model.Invalid("resource definition is required")
 	}

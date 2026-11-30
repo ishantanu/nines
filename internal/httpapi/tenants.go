@@ -652,6 +652,10 @@ func allowed(role string, r *http.Request) bool {
 		return true
 	}
 	if role == "editor" {
+		// A person approves a workflow or skill revision; agents cannot.
+		if (strings.HasPrefix(r.URL.Path, "/api/workflow-definitions/") || strings.HasPrefix(r.URL.Path, "/api/skill-definitions/")) && strings.HasSuffix(r.URL.Path, "/approve") {
+			return true
+		}
 		// Alert intake, and the links and action items people keep on a
 		// burn, are responders' records, not an agent's.
 		if r.URL.Path == "/api/burns/alerts" || strings.HasPrefix(r.URL.Path, "/api/burns/") && (strings.HasSuffix(r.URL.Path, "/links") || strings.HasSuffix(r.URL.Path, "/action-items")) {
