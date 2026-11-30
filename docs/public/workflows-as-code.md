@@ -2,9 +2,23 @@
 
 > **Experimental.** Turn it on with `NINES_FEATURES=workflows`. It may change in any release; see [feature maturity](maturity.md).
 
-Teams define their own reliability workflows and the agent skills those workflows run, as versioned `nines.dev/v1beta1` resources. You save them the same way as SLOs, with `nines plan` and `nines apply`, the API or the portal. Each one runs only after a person other than its author approves it.
+Teams define their own reliability workflows and the agent skills those workflows run, as versioned `nines.dev/v1beta1` resources. Build them in the portal by drag and drop, or write them as YAML and save them with `nines plan` and `nines apply` or the API. Each one runs only after a person other than its author approves it.
 
-> **Status.** This release saves, versions and approves Workflows and Skills. Running them, and the portal's drag-and-drop builder, come in the next releases. A saved workflow does not run yet.
+> **Status.** This release builds, saves, versions and approves Workflows and Skills. Running them comes in the next release; a saved workflow does not run yet.
+
+## In the portal
+
+Open **Workflows** under Agent workflows.
+
+- **Workflows** lists your team's workflows and whether each one's latest revision is active or awaiting approval. **New workflow** opens the builder:
+  - **Flow** draws the workflow like the service dependency map: the trigger, then each step as a box, joined by arrows in the order they run. A step that runs only after an earlier step's outcome is joined to it by a dashed arc with the condition.
+  - Drag a box up or down to move the step, or drag a step type from the palette onto the canvas where it should go; a line shows where it will land. Clicking a step type adds it at the end. With the keyboard, focus a step and press Up or Down; each move is announced.
+  - Select the trigger box or a step box to edit it below the canvas. Moving a step above the step its condition names removes that condition, and the builder says so.
+  - **Code** shows the same workflow as YAML. Edits there come back to the builder; YAML that is not a Workflow keeps the code view open with the reason.
+  - **Check** asks the server to validate it and says what saving would do. **Save revision** saves exactly what was checked.
+- **Skills** does the same for your team's skills, above the built-in skills.
+- **Approval** shows the latest revision, its author and digest. An owner or editor other than the author approves it there; the author sees that it is waiting for someone else.
+- **Runs** lists the built-in investigation and journey-proposal runs, which **Start a run** starts.
 
 ## Skills
 

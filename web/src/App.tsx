@@ -636,7 +636,9 @@ export default function App() {
           </Button>
         </main>
       ) : route.kind === "platform" &&
-        !loading &&
+        // Stay mounted while access refreshes after an administrative
+        // change, so what the console just showed (a setup link) survives.
+        (!loading || auth?.actor?.platformAdmin) &&
         (auth?.authenticated || token) ? (
         !token && auth?.actor?.platformAdmin ? (
           <Suspense

@@ -132,12 +132,15 @@ type AutomationRevision struct {
 	Manifest any       `json:"manifest"`
 	SavedAt  time.Time `json:"savedAt"`
 	SavedBy  string    `json:"savedBy"`
+	// SavedByName is the author's display name, when known.
+	SavedByName string `json:"savedByName,omitempty"`
 	// Approval is set once a person other than the author approved this
 	// revision; the newest approved revision is the active one.
 	Approval *AutomationApproval `json:"approval,omitempty"`
 }
 type AutomationApproval struct {
 	By     string    `json:"by"`
+	ByName string    `json:"byName,omitempty"`
 	At     time.Time `json:"at"`
 	Reason string    `json:"reason,omitempty"`
 }
@@ -150,4 +153,7 @@ type AutomationResource struct {
 	DisplayName string              `json:"displayName"`
 	Latest      AutomationRevision  `json:"latest"`
 	Active      *AutomationRevision `json:"active,omitempty"`
+	// CanApprove says whether the caller may approve the latest revision:
+	// an owner or editor other than its author, before anyone has.
+	CanApprove bool `json:"canApprove"`
 }

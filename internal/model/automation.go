@@ -280,14 +280,15 @@ func cronField(f string, lo, hi int) ([]bool, bool) {
 
 // AutomationRevision is the stored form of one Workflow or Skill revision.
 type AutomationRevision struct {
-	Kind     string                       `json:"kind"`
-	Name     string                       `json:"name"`
-	Revision int64                        `json:"revision"`
-	Digest   string                       `json:"digest"`
-	Manifest json.RawMessage              `json:"manifest"`
-	SavedAt  time.Time                    `json:"savedAt"`
-	SavedBy  string                       `json:"savedBy"`
-	Approval *v1alpha1.AutomationApproval `json:"approval,omitempty"`
+	Kind        string                       `json:"kind"`
+	Name        string                       `json:"name"`
+	Revision    int64                        `json:"revision"`
+	Digest      string                       `json:"digest"`
+	Manifest    json.RawMessage              `json:"manifest"`
+	SavedAt     time.Time                    `json:"savedAt"`
+	SavedBy     string                       `json:"savedBy"`
+	SavedByName string                       `json:"savedByName,omitempty"`
+	Approval    *v1alpha1.AutomationApproval `json:"approval,omitempty"`
 }
 
 // ErrSelfApproval refuses an approval by the revision's author.

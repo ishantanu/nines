@@ -97,6 +97,15 @@ func TestWorkflowsAndSkillsAreSavedThenApprovedByAnotherPerson(t *testing.T) {
 		if w := call("viewer", "GET", "/api/workflow-definitions", "", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"displayName":"Weekly review"`) || strings.Contains(w.Body.String(), `"active"`) {
 			t.Fatal("an unapproved revision is active", w.Code, w.Body.String())
 		}
+		if w := call("ana", "GET", "/api/workflow-definitions", "", ""); !strings.Contains(w.Body.String(), `"canApprove":false`) {
+			t.Fatal("the author is offered approval", w.Body.String())
+		}
+		if w := call("ben", "GET", "/api/workflow-definitions", "", ""); !strings.Contains(w.Body.String(), `"canApprove":true`) {
+			t.Fatal("another editor is not offered approval", w.Body.String())
+		}
+		if w := call("agent", "GET", "/api/workflow-definitions", "", ""); !strings.Contains(w.Body.String(), `"canApprove":false`) {
+			t.Fatal("an agent is offered approval", w.Body.String())
+		}
 		approve := "/api/workflow-definitions/weekly-review/revisions/1/approve"
 		body := `{"digest":"` + saved.Digest + `","reason":"Read it."}`
 		for _, token := range []string{"agent", "viewer"} {
