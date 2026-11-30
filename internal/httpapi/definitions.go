@@ -32,7 +32,7 @@ func definitionBody(w http.ResponseWriter, r *http.Request) (model.Definition, e
 // warnDeprecated adds a Warning header when the request used a deprecated
 // resource version, so every HTTP client can surface it.
 func warnDeprecated(w http.ResponseWriter, d model.Definition) {
-	if d.SourceAPIVersion == model.APIVersion && (d.SLO != nil || d.Journey != nil || d.Binding != nil || d.DependencyMap != nil) {
+	if d.SourceAPIVersion == model.APIVersion && (d.SLO != nil || d.Journey != nil || d.Binding != nil || d.DependencyMap != nil || d.Workflow != nil || d.Skill != nil) {
 		deprecation.Warn(w, deprecation.ResourceV1alpha1)
 	}
 }

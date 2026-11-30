@@ -168,7 +168,7 @@
       "level": "experimental",
       "docs": "workflow-webhooks",
       "page": "workflows",
-      "remaining": "Freeze the workflow event contract and accept it with a real webhook consumer.",
+      "remaining": "Run tenant workflows and skills, add the portal builder, freeze the workflow event contract and accept it with a real webhook consumer.",
       "gated": true
     },
     {

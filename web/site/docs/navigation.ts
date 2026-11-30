@@ -209,6 +209,11 @@ export const docGroups: DocGroup[] = [
         "Publish explicitly reviewed SLO evidence for a selected PR commit.",
       ),
       page(
+        "workflows-as-code",
+        "Workflows and skills as code",
+        "Define reliability workflows and the agent skills they run, versioned and approved by a second person.",
+      ),
+      page(
         "workflow-webhooks",
         "Workflow webhooks",
         "Send signed, tenant-scoped workflow notifications to your integrations.",

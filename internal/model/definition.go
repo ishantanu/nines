@@ -90,6 +90,8 @@ type Definition struct {
 	Journey       *Journey
 	Binding       *MeasurementBinding
 	DependencyMap *ServiceDependencyMap
+	Workflow      *Workflow
+	Skill         *Skill
 	// SourceAPIVersion is the apiVersion the definition was written in.
 	SourceAPIVersion string
 	// Notes describe defaults applied while converting a v1beta1 definition.
@@ -100,6 +102,12 @@ type Definition struct {
 }
 
 func (d Definition) Manifest() any {
+	if d.Workflow != nil {
+		return *d.Workflow
+	}
+	if d.Skill != nil {
+		return *d.Skill
+	}
 	if d.Binding != nil {
 		return *d.Binding
 	}
@@ -115,6 +123,12 @@ func (d Definition) Manifest() any {
 	return nil
 }
 func (d Definition) Kind() string {
+	if d.Workflow != nil {
+		return v1alpha1.WorkflowKind
+	}
+	if d.Skill != nil {
+		return v1alpha1.SkillKind
+	}
 	if d.Binding != nil {
 		return v1alpha1.BindingKind
 	}
@@ -127,6 +141,12 @@ func (d Definition) Kind() string {
 	return JourneyKind
 }
 func (d Definition) Metadata() ResourceMetadata {
+	if d.Workflow != nil {
+		return d.Workflow.Metadata
+	}
+	if d.Skill != nil {
+		return d.Skill.Metadata
+	}
 	if d.Binding != nil {
 		return d.Binding.Metadata
 	}
@@ -186,6 +206,18 @@ func parseV1alpha1(body []byte, kind string) (Definition, error) {
 	case JourneyKind:
 		j, err := ParseJourney(body)
 		return Definition{Journey: &j}, err
+	case v1alpha1.WorkflowKind:
+		var w Workflow
+		if err := decodeDefinition(body, &w); err != nil {
+			return Definition{}, err
+		}
+		return Definition{Workflow: &w}, w.Validate()
+	case v1alpha1.SkillKind:
+		var k Skill
+		if err := decodeDefinition(body, &k); err != nil {
+			return Definition{}, err
+		}
+		return Definition{Skill: &k}, k.Validate()
 	default:
 		return Definition{}, Invalid("unsupported kind %q", kind)
 	}
@@ -244,6 +276,30 @@ func parseV1beta1(body []byte, kind string) (Definition, error) {
 		g := ServiceDependencyMap(hub)
 		out.DependencyMap = &g
 		return out, g.Validate()
+	case v1beta1.WorkflowKind:
+		var in v1beta1.Workflow
+		if err := decodeDefinition(body, &in); err != nil {
+			return out, err
+		}
+		hub, err := in.ToHub()
+		if err != nil {
+			return out, Invalid("%v", err)
+		}
+		w := Workflow(hub)
+		out.Workflow = &w
+		return out, w.Validate()
+	case v1beta1.SkillKind:
+		var in v1beta1.Skill
+		if err := decodeDefinition(body, &in); err != nil {
+			return out, err
+		}
+		hub, err := in.ToHub()
+		if err != nil {
+			return out, Invalid("%v", err)
+		}
+		k := Skill(hub)
+		out.Skill = &k
+		return out, k.Validate()
 	default:
 		return out, Invalid("unsupported kind %q", kind)
 	}

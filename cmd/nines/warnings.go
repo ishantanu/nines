@@ -39,7 +39,7 @@ func init() {
 // warnDefinition reports a deprecated resource version read from a file,
 // including offline commands that never reach a server.
 func warnDefinition(d model.Definition) {
-	if d.SourceAPIVersion == model.APIVersion && (d.SLO != nil || d.Journey != nil || d.Binding != nil || d.DependencyMap != nil) {
+	if d.SourceAPIVersion == model.APIVersion && (d.SLO != nil || d.Journey != nil || d.Binding != nil || d.DependencyMap != nil || d.Workflow != nil || d.Skill != nil) {
 		warn(model.V1alpha1Deprecation)
 	}
 }

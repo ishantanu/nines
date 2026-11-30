@@ -45,6 +45,9 @@ type Service struct {
 	renamed    atomic.Pointer[string]
 	SourceKind string
 	Collector  Collector
+	// WorkflowsEnabled turns on tenant Workflows and Skills (the workflows
+	// feature gate).
+	WorkflowsEnabled bool
 	// IncidentsEnabled turns on incident records (the incidents feature gate).
 	IncidentsEnabled bool
 	Now              func() time.Time

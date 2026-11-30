@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Experimental [workflows and skills as code](docs/public/workflows-as-code.md) (`NINES_FEATURES=workflows`): `Workflow` and `Skill` are new `nines.dev/v1beta1` kinds, validated offline by `nines validate` and saved with `nines plan`/`apply` or `/api/resources/apply`. A Workflow has one trigger (manual, a budget burn opening or closing, an error budget state, or a UTC cron schedule) and up to 20 ordered steps (capture evidence, run a skill, require approval, add an action item, propose a journey change, notify the tenant webhook). A Skill is a read-only review skill with the built-in skills' contract. Every change is a revision; a revision is active only once an owner or editor other than its author approves its digest (`/api/workflow-definitions` and `/api/skill-definitions`). Runs and the portal builder are not in this release.
+
 - Incidents become **budget burns**, and Nines' scope stops at the error budget: your incident tool runs the response and hosts the postmortem (experimental). Breaking for the experimental API:
   - Renamed: the feature is `NINES_FEATURES=burns` (`incidents` still works), the routes are `/api/burns`, `/api/burns/{id}` and `/api/burns/alerts` (point Alertmanager at the new URL), lists return `{"burns": [...]}`, and `requiredPostmortems[].incidentId` and action items' `incidentId`/`incidentTitle` are now `burnId`/`burnTitle`. The portal page is **Budget burns**, and old `/tenants/{tenant}/incidents` links open it.
   - Removed: declaring incidents, lifecycle changes, postmortem authoring on reviews (`/api/investigations/{id}/postmortem`, `GET /api/postmortems`) with its hindsight check, and starting reviews scoped to one incident. Reviews and postmortem revisions saved earlier stay readable.
