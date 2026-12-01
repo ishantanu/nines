@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The playground sends workflow `notify` events to a receiver that verifies them (`docker compose ... logs webhook-receiver`), and a review model is now opt-in through playground-only settings (`NINES_PLAYGROUND_MODEL_PROVIDER` and friends), so a provider key in your shell is never used.
+
 - Experimental [workflows and skills as code](docs/public/workflows-as-code.md) (`NINES_FEATURES=workflows`): teams define reliability workflows and the agent skills they run, and Nines runs them.
   - `Workflow` and `Skill` are new `nines.dev/v1beta1` kinds, validated offline by `nines validate` and saved with `nines plan`/`apply` or `/api/resources/apply`. A Workflow has one trigger (manual, a budget burn opening or closing, an error budget state, or a UTC cron schedule) and up to 20 ordered steps (capture evidence, run a skill, require approval, add an action item, notify the tenant webhook), each optionally conditional on an earlier step's outcome. A Skill is a read-only review skill with the built-in skills' contract.
   - Every change is a revision; a revision is active only once an owner or editor other than its author approves its digest (`/api/workflow-definitions`, `/api/skill-definitions`).

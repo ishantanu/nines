@@ -24,6 +24,20 @@ services:
     - import os; os.chown('/rules',65532,65532); os.chmod('/rules',0o755)
     volumes:
     - rules:/rules
+  webhook-receiver:
+    image: python:3.13.7-alpine
+    network_mode: service:nines
+    depends_on:
+      nines:
+        condition: service_started
+    environment:
+      NINES_WORKFLOW_WEBHOOK_SECRET: nines-playground-webhook-signing-key-0001
+    command:
+    - python
+    - -u
+    - /app/webhook_receiver.py
+    volumes:
+    - ./deploy/playground/webhook_receiver.py:/app/webhook_receiver.py:ro
   sample:
     image: python:3.13.7-alpine
     command:
@@ -81,6 +95,20 @@ services:
       DD_API_KEY: ${DD_API_KEY:-}
       DD_APP_KEY: ${DD_APP_KEY:-}
       NEWRELIC_API_KEY: ${NEWRELIC_API_KEY:-}
+      # Workflow notify steps reach the webhook-receiver service, which shares
+      # this container's network so the endpoint is loopback.
+      NINES_WORKFLOW_WEBHOOK_URL: http://127.0.0.1:8099/hook
+      NINES_WORKFLOW_WEBHOOK_SECRET: nines-playground-webhook-signing-key-0001
+      # A review model is off unless you opt in with playground-only names,
+      # so a provider key in your shell is never used by accident. For a
+      # local Ollama: NINES_PLAYGROUND_MODEL_PROVIDER=ollama,
+      # NINES_PLAYGROUND_MODEL=llama3.2 and
+      # NINES_PLAYGROUND_MODEL_ENDPOINT=http://host.docker.internal:11434/v1/chat/completions.
+      INTENT_MODEL_PROVIDER: ${NINES_PLAYGROUND_MODEL_PROVIDER:-none}
+      INTENT_MODEL_MODEL: ${NINES_PLAYGROUND_MODEL:-}
+      INTENT_MODEL_ENDPOINT: ${NINES_PLAYGROUND_MODEL_ENDPOINT:-}
+      INTENT_MODEL_API_KEY_ENV: NINES_PLAYGROUND_MODEL_API_KEY
+      NINES_PLAYGROUND_MODEL_API_KEY: ${NINES_PLAYGROUND_MODEL_API_KEY:-}
     volumes:
     - ${NINES_PLAYGROUND_TENANTS_FILE:-./deploy/playground/tenants.yaml}:/etc/nines/tenants.yaml:ro
     - ${NINES_PLAYGROUND_AUTH_FILE:-./deploy/playground/auth.yaml}:/etc/nines/auth.yaml:ro

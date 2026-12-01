@@ -4,6 +4,11 @@ tenants:
     access:
       - tokenEnv: API_TOKEN
         role: owner
+    # Signed workflow events go to the playground's webhook receiver.
+    workflowWebhook:
+      endpointEnv: NINES_WORKFLOW_WEBHOOK_URL
+      signingKeyEnv: NINES_WORKFLOW_WEBHOOK_SECRET
+      since: "2026-12-01T00:00:00Z"
     source:
       kind: prometheus
       url: http://prometheus:9090
