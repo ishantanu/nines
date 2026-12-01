@@ -665,6 +665,10 @@ func allowed(role string, r *http.Request) bool {
 		if (strings.HasPrefix(r.URL.Path, "/api/workflow-definitions/") || strings.HasPrefix(r.URL.Path, "/api/skill-definitions/")) && strings.HasSuffix(r.URL.Path, "/approve") {
 			return true
 		}
+		// People evaluate skills; the behaviour tier spends model budget.
+		if strings.HasPrefix(r.URL.Path, "/api/skill-definitions/") && strings.HasSuffix(r.URL.Path, "/evaluations") {
+			return true
+		}
 		// People start workflows, approve their steps and cancel their runs.
 		if strings.HasPrefix(r.URL.Path, "/api/workflow-definitions/") && strings.HasSuffix(r.URL.Path, "/runs") || strings.HasPrefix(r.URL.Path, "/api/workflow-runs/") && (strings.HasSuffix(r.URL.Path, "/approve") || strings.HasSuffix(r.URL.Path, "/cancel")) {
 			return true

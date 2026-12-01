@@ -1,5 +1,9 @@
 // Command e2e runs the Nines server for the browser end-to-end suite.
 //
+// The server gets an explicit list of environment variables, so a model
+// provider key in the caller's shell never reaches it: the journeys make no
+// model calls.
+//
 // It creates a fresh PostgreSQL database from TEST_DATABASE_URL, writes a
 // one-tenant configuration with local accounts and every feature on, builds
 // and starts the real server on NINES_E2E_ADDR, and drops the database when
@@ -117,7 +121,11 @@ func run() error {
 		return fmt.Errorf("build the server: %w", err)
 	}
 	server := exec.CommandContext(ctx, binary, "-addr", addr)
-	server.Env = append(os.Environ(),
+	// Only what the server needs: never the caller's whole environment,
+	// which may hold model provider keys. The journeys never call a model.
+	server.Env = append(passThrough("PATH", "HOME", "TMPDIR", "TZ"),
+		"API_TOKEN="+os.Getenv("API_TOKEN"),
+		"NINES_BOOTSTRAP_PASSWORD="+os.Getenv("NINES_BOOTSTRAP_PASSWORD"),
 		"DATABASE_URL="+u.String(),
 		"TENANTS_FILE="+tenantsFile,
 		"AUTH_CONFIG_FILE="+authFile,
@@ -156,6 +164,16 @@ func dropStale(ctx context.Context, admin *pgx.Conn) {
 			log.Printf("e2e: dropped stale database %s", name)
 		}
 	}
+}
+
+func passThrough(names ...string) []string {
+	out := []string{}
+	for _, name := range names {
+		if v, ok := os.LookupEnv(name); ok {
+			out = append(out, name+"="+v)
+		}
+	}
+	return out
 }
 
 // repoRoot is the repository the harness runs from: the nearest parent

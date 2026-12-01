@@ -22,6 +22,79 @@ type AutomationStore interface {
 	AutomationRevisions(ctx context.Context, kind, name string) ([]model.AutomationRevision, error)
 	Automations(ctx context.Context, kind string) ([][]model.AutomationRevision, error)
 	ApproveAutomation(ctx context.Context, kind, name string, revision int64, digest string, approval v1.AutomationApproval) (model.AutomationRevision, error)
+	// RecordEvaluation keeps the latest evaluation per tier on a revision,
+	// when the digest still matches.
+	RecordEvaluation(ctx context.Context, kind, name string, revision int64, digest string, e v1.SkillEvaluation) (model.AutomationRevision, error)
+}
+
+func record(r *model.AutomationRevision, digest string, e v1.SkillEvaluation) error {
+	if r.Digest != digest {
+		return model.ErrRevisionConflict
+	}
+	kept := []v1.SkillEvaluation{}
+	for _, old := range r.Evaluations {
+		if old.Tier != e.Tier {
+			kept = append(kept, old)
+		}
+	}
+	r.Evaluations = append(kept, e)
+	return nil
+}
+
+// change applies fn to one stored revision.
+func (m *Memory) changeAutomation(ctx context.Context, kind, name string, revision int64, fn func(*model.AutomationRevision) error) (model.AutomationRevision, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	list := m.automation[automationKey(kind, name)]
+	for n := range list {
+		if list[n].Revision == revision {
+			if err := fn(&list[n]); err != nil {
+				return model.AutomationRevision{}, err
+			}
+			return copyJSON(list[n]), ctx.Err()
+		}
+	}
+	return model.AutomationRevision{}, model.ErrNotFound
+}
+
+func (m *Memory) RecordEvaluation(ctx context.Context, kind, name string, revision int64, digest string, e v1.SkillEvaluation) (model.AutomationRevision, error) {
+	return m.changeAutomation(ctx, kind, name, revision, func(r *model.AutomationRevision) error { return record(r, digest, e) })
+}
+
+func (p *Postgres) RecordEvaluation(ctx context.Context, kind, name string, revision int64, digest string, e v1.SkillEvaluation) (model.AutomationRevision, error) {
+	return p.changeAutomation(ctx, kind, name, revision, func(r *model.AutomationRevision) error { return record(r, digest, e) })
+}
+
+func (p *Postgres) changeAutomation(ctx context.Context, kind, name string, revision int64, fn func(*model.AutomationRevision) error) (model.AutomationRevision, error) {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return model.AutomationRevision{}, err
+	}
+	defer func() {
+		_ = tx.Rollback(context.Background())
+	}()
+	var b []byte
+	err = tx.QueryRow(ctx, "SELECT document FROM automation_revisions WHERE kind=$1 AND name=$2 AND revision=$3 FOR UPDATE", kind, name, revision).Scan(&b)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.AutomationRevision{}, model.ErrNotFound
+	}
+	if err != nil {
+		return model.AutomationRevision{}, err
+	}
+	var r model.AutomationRevision
+	if err = json.Unmarshal(b, &r); err != nil {
+		return r, err
+	}
+	if err = fn(&r); err != nil {
+		return model.AutomationRevision{}, err
+	}
+	if b, err = json.Marshal(r); err != nil {
+		return r, err
+	}
+	if _, err = tx.Exec(ctx, "UPDATE automation_revisions SET document=$4 WHERE kind=$1 AND name=$2 AND revision=$3", kind, name, revision, b); err != nil {
+		return r, err
+	}
+	return r, tx.Commit(ctx)
 }
 
 func automationKey(kind, name string) string { return kind + "/" + name }

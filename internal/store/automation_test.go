@@ -74,3 +74,33 @@ func automationContract(t *testing.T, st store.AutomationStore) {
 		t.Fatal(err)
 	}
 }
+
+func TestAutomationEvaluationsAreKeptPerTier(t *testing.T) {
+	t.Run("memory", func(t *testing.T) { evaluationContract(t, store.NewMemory()) })
+	t.Run("postgres", func(t *testing.T) { st, _ := postgres(t); evaluationContract(t, st) })
+}
+
+func evaluationContract(t *testing.T, st store.AutomationStore) {
+	ctx := context.Background()
+	r, err := st.SaveAutomation(ctx, model.AutomationRevision{Kind: v1.SkillKind, Name: "triage", Digest: "d", Manifest: json.RawMessage(`{}`), SavedBy: "ana"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	if _, err = st.RecordEvaluation(ctx, v1.SkillKind, "triage", r.Revision, "other", v1.SkillEvaluation{Tier: "contract"}); !errors.Is(err, model.ErrRevisionConflict) {
+		t.Fatal("an evaluation of another digest was kept", err)
+	}
+	for _, e := range []v1.SkillEvaluation{{Tier: "contract", At: at, Passed: 1, Total: 2}, {Tier: "behaviour", At: at, Passed: 2, Total: 2}, {Tier: "contract", At: at.Add(time.Hour), Passed: 2, Total: 2}} {
+		if _, err = st.RecordEvaluation(ctx, v1.SkillKind, "triage", r.Revision, "d", e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, _ := st.AutomationRevisions(ctx, v1.SkillKind, "triage")
+	evals := list[0].Evaluations
+	if len(evals) != 2 || evals[0].Tier != "behaviour" || evals[1].Tier != "contract" || evals[1].Passed != 2 {
+		t.Fatalf("%+v", evals)
+	}
+	if _, err = st.RecordEvaluation(ctx, v1.SkillKind, "triage", 9, "d", v1.SkillEvaluation{Tier: "contract"}); !errors.Is(err, model.ErrNotFound) {
+		t.Fatal(err)
+	}
+}

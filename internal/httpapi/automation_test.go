@@ -230,3 +230,51 @@ spec:
 		t.Fatal(w.Code, w.Body.String())
 	}
 }
+
+func TestSkillEvaluationsOverHTTP(t *testing.T) {
+	st := store.NewMemory()
+	svc := service.New(st, nil)
+	svc.WorkflowsEnabled = true
+	engine := &automation.Engine{Tenant: "alpha", Service: svc, Runs: st}
+	grants := []tenancy.Grant{{Token: "ana", Role: "editor"}, {Token: "agent", Role: "agent"}}
+	h, err := NewMulti([]Workspace{{Features: features.All(), ID: "alpha", Name: "Alpha", Service: svc, Grants: grants, Automation: engine}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(token, method, path, body, match string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer "+token)
+		r.Header.Set("Content-Type", "application/json")
+		if strings.HasPrefix(path, "/api/resources/") {
+			r.Header.Set("Content-Type", "application/yaml")
+		}
+		if match != "" {
+			r.Header.Set("If-Match", match)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	skill := testSkill + `  evals:
+    - name: partial-coverage
+      evidence: {resource: {id: checkout}, measurement: {dataStatus: partial, coverage: 0.5, target: 0.99, reliability: 1}}
+      question: Is checkout within target?
+      expect: {mustSay: [unknown], mustNotSay: [within target]}
+`
+	if w := call("ana", "POST", "/api/resources/apply", skill, `"0"`); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	path := "/api/skill-definitions/checkout-triage/revisions/1/evaluations"
+	if w := call("agent", "POST", path, `{"tier":"contract"}`, ""); w.Code != 403 {
+		t.Fatal("an agent ran an evaluation", w.Code)
+	}
+	if w := call("ana", "POST", path, `{"tier":"behaviour"}`, ""); w.Code != 400 || !strings.Contains(w.Body.String(), "no model is configured") {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := call("ana", "POST", path, `{"tier":"contract"}`, ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"passed":1`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := call("ana", "GET", "/api/skill-definitions/checkout-triage/revisions", "", ""); !strings.Contains(w.Body.String(), `"tier":"contract"`) {
+		t.Fatal("the evaluation was not kept on the revision", w.Body.String())
+	}
+}
