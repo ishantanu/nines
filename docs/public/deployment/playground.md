@@ -129,6 +129,27 @@ curl -fsS -X POST 'http://127.0.0.1:19092/failure?percent=0'
 
 - The sample service increments synthetic counters; it is not an actual checkout application or load test. Nines' own HTTP/runtime telemetry remains a separate optional OTLP integration, not the SLO recording rules demonstrated here.
 
+## Workflows, webhooks and a review model
+
+The playground turns on [workflows](../workflows-as-code.md) with a receiver for their signed events:
+
+- A `notify` step sends a signed `workflow.notify` event to `webhook-receiver`, which shares the Nines container's network so the endpoint is loopback. It checks the signature and timestamp, as a real receiver should, and prints each event:
+
+  ```sh
+  docker compose -f compose.playground.yaml logs -f webhook-receiver
+  ```
+
+- No review model is configured, so team skills, model reviews and the behaviour tier of skill evals say so and fail plainly. Built-in `evidence-check` runs without one.
+- To try a model, opt in with playground-only names in `.env`; a provider key already in your shell, such as `OPENAI_API_KEY`, is never used. For a local Ollama:
+
+  ```sh
+  NINES_PLAYGROUND_MODEL_PROVIDER=ollama
+  NINES_PLAYGROUND_MODEL=llama3.2
+  NINES_PLAYGROUND_MODEL_ENDPOINT=http://host.docker.internal:11434/v1/chat/completions
+  ```
+
+  For a hosted provider, also set `NINES_PLAYGROUND_MODEL_API_KEY`. Its reviews send captured playground evidence to that provider and cost money.
+
 ## Optional Mimir profile
 
 Use this configuration to test remote-write ingestion, tenant headers and Mimir ruler destinations alongside Prometheus. Use the launcher to select Mimir; it configures the Compose profile, tenant files, authentication memberships and Prometheus remote write together:

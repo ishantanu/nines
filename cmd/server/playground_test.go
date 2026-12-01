@@ -20,6 +20,8 @@ func TestPlaygroundJevTenantVariants(t *testing.T) {
 	t.Setenv("NINES_SOURCE_HOSTS", "")
 	t.Setenv("JEV_API_KEY", "")
 	t.Setenv("TYPESAFE_API_KEY", "")
+	t.Setenv("NINES_WORKFLOW_WEBHOOK_URL", "http://127.0.0.1:8099/hook")
+	t.Setenv("NINES_WORKFLOW_WEBHOOK_SECRET", "synthetic-playground-webhook-signing-key")
 	for _, pair := range [][2]string{{"tenants.yaml", "tenants-jev.yaml"}, {"tenants-mimir.yaml", "tenants-mimir-jev.yaml"}} {
 		t.Run(pair[0], func(t *testing.T) {
 			base := filepath.Join("..", "..", "deploy", "playground", pair[0])
