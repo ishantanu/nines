@@ -29,6 +29,7 @@ import (
 	v1 "github.com/ishantanu/nines/api/v1alpha1"
 	"github.com/ishantanu/nines/internal/model"
 	"github.com/ishantanu/nines/internal/observability"
+	rm "github.com/ishantanu/nines/internal/reviewmodel"
 	"github.com/ishantanu/nines/internal/service"
 	"github.com/ishantanu/nines/internal/store"
 	"github.com/ishantanu/nines/internal/tenancy"
@@ -66,8 +67,11 @@ type Engine struct {
 	Runs     store.WorkflowRunStore
 	Reviews  Reviews
 	Notifier Notifier
-	Now      func() time.Time
-	Log      *slog.Logger
+	// Model returns the tenant's review model, if one is configured; skill
+	// evaluations use it.
+	Model func() rm.Model
+	Now   func() time.Time
+	Log   *slog.Logger
 
 	mu       sync.Mutex
 	baseline map[string]string // workflow/SLO -> last budget state seen

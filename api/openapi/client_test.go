@@ -125,6 +125,7 @@ var unchecked = []string{"AssessVisual", "ConvertMigration", "ExportIntentKubern
 // their arguments before sending.
 var arguments = map[string][]any{
 	"CreateSLO":       {v1.ServiceLevelObjective{APIVersion: v1.APIVersion, Kind: v1.SLOKind, Metadata: v1.Metadata{Name: "checkout"}}},
+	"EvaluateSkill":   {"checkout-triage", int64(1), "contract"},
 	"GitProposalsFor": {"slo", "checkout"},
 	"GitDriftFor":     {"slo", "checkout"},
 	"ProposeYAML":     {manifest, int64(1), strings.Repeat("a", 64)},

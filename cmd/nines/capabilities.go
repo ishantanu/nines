@@ -82,5 +82,6 @@ func skillsCommand(o *options) *cobra.Command {
 		}
 		return usage("unknown bundled skill")
 	}}, "offline", "read", "Print a bundled SKILL.md or explicit structured output"))
+	root.AddCommand(skillTestCommand(o), skillEvaluateCommand(o))
 	return root
 }

@@ -168,7 +168,7 @@
       "level": "experimental",
       "docs": "workflow-webhooks",
       "page": "workflows",
-      "remaining": "Add skill evaluations, freeze the workflow event contract and accept it with a real webhook consumer.",
+      "remaining": "Freeze the workflow event contract and accept it with a real webhook consumer.",
       "gated": true
     },
     {

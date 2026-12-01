@@ -17,6 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { SkillEditor, WorkflowEditor } from "./workflow-builder";
 import { TestRun, WorkflowRuns } from "./workflow-runs";
+import { SkillEvaluations } from "./skill-evaluations";
 
 function status(r: AutomationResource) {
   if (r.active?.revision === r.latest.revision)
@@ -164,6 +165,13 @@ export function AutomationPanel({
             write it as YAML.
           </p>
         )}
+        {kind === "Skill" && !creating && current ? (
+          <SkillEvaluations
+            scope={scope}
+            revision={current.latest}
+            onEvaluated={() => setRefresh((n) => n + 1)}
+          />
+        ) : null}
         {kind === "Workflow" && !creating && current ? (
           <section
             aria-labelledby="workflow-runs"

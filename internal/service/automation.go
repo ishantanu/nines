@@ -131,7 +131,7 @@ func (s *Service) applyAutomation(ctx context.Context, d model.Definition, expec
 }
 
 func automationRevision(r model.AutomationRevision) v1.AutomationRevision {
-	return v1.AutomationRevision{Kind: r.Kind, Name: r.Name, Revision: r.Revision, Digest: r.Digest, Manifest: json.RawMessage(r.Manifest), SavedAt: r.SavedAt, SavedBy: r.SavedBy, SavedByName: r.SavedByName, Approval: r.Approval}
+	return v1.AutomationRevision{Kind: r.Kind, Name: r.Name, Revision: r.Revision, Digest: r.Digest, Manifest: json.RawMessage(r.Manifest), SavedAt: r.SavedAt, SavedBy: r.SavedBy, SavedByName: r.SavedByName, Approval: r.Approval, Evaluations: r.Evaluations}
 }
 
 func automationResource(list []model.AutomationRevision) v1.AutomationResource {
@@ -205,6 +205,17 @@ func (s *Service) AutomationRevisions(ctx context.Context, kind, name string) ([
 		out = append(out, automationRevision(list[n]))
 	}
 	return out, nil
+}
+
+// RecordSkillEvaluation keeps an evaluation on the Skill revision it
+// evaluated, at that revision's digest.
+func (s *Service) RecordSkillEvaluation(ctx context.Context, name string, revision int64, digest string, e v1.SkillEvaluation) (v1.AutomationRevision, error) {
+	st, err := s.automationStore()
+	if err != nil {
+		return v1.AutomationRevision{}, err
+	}
+	r, err := st.RecordEvaluation(ctx, v1.SkillKind, name, revision, digest, e)
+	return automationRevision(r), err
 }
 
 // ApproveAutomation activates one revision. The approver is an owner or
