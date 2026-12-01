@@ -16,11 +16,11 @@ kubectl create namespace nines
 kubectl -n nines create secret generic nines-database \
   --from-literal=DATABASE_URL='postgres://nines:URL_ENCODED_PASSWORD@database.internal:5432/nines?sslmode=verify-full'
 
-helm install nines oci://ghcr.io/ishantanu/charts/nines --version 0.1.0-alpha.5 \
+helm install nines oci://ghcr.io/ishantanu/charts/nines --version 0.1.0-beta.1 \
   --namespace nines --set database.existingSecret=nines-database
 ```
 
-- Releases publish the chart from v0.1.0-alpha.5, pinned to that release's image digests and signed like the images. For an earlier version, or to test a change, install from a checkout: `helm install nines ./charts/nines ...`.
+- Releases publish the chart from v0.1.0-beta.1, pinned to that release's image digests and signed like the images. For an earlier version, or to test a change, install from a checkout: `helm install nines ./charts/nines ...`.
 - The chart prints how to reach the portal and read the administrator password it generated. With the defaults, port-forward and sign in as `admin`:
 
 ```sh
@@ -115,7 +115,7 @@ The manifests in `deploy/kubernetes` run the same server without Helm. They can 
 Use the published image for the release, pinned by the digest listed in the release notes:
 
 ```sh
-export NINES_IMAGE=ghcr.io/ishantanu/nines:v0.1.0-alpha.4@sha256:DIGEST_FROM_THE_RELEASE_NOTES
+export NINES_IMAGE=ghcr.io/ishantanu/nines:v0.1.0-beta.1@sha256:DIGEST_FROM_THE_RELEASE_NOTES
 ```
 
 - The image supports `linux/amd64` and `linux/arm64`, is signed and carries build provenance. See [container images](container-images.md) to verify it.

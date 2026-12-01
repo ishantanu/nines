@@ -1,6 +1,6 @@
 # HTTP API
 
-Nines provides a tenant-scoped HTTP API for SLOs, critical user journeys and reviewed intent workflows. This guide covers common endpoints. The pre-release API can change. The [versioned OpenAPI contract](../../api/openapi/v1alpha1.yaml) describes the core SLO, scoped intent context and candidate discovery, reviewed intent workflow and Datadog/New Relic native-result/catalog/draft operations and CLI device-authentication operations listed in that file; other endpoints and complete resource schemas are not yet covered. It is OpenAPI 3.1.1, contract version 0.1.0-alpha.4. Nines does not yet provide Swagger UI.
+Nines provides a tenant-scoped HTTP API for SLOs, critical user journeys, access, platform administration and reviewed workflows. This guide covers common endpoints. The [versioned OpenAPI contract](../../api/openapi/v1alpha1.yaml) describes every stable route, with schemas generated from the server's Go types; operations of experimental features are included and marked `x-nines-maturity: experimental`, and browser sign-in and session routes are listed separately. It is OpenAPI 3.1.1, contract version 0.1.0-beta.1, and covered by the [compatibility and deprecation policy](compatibility.md). Nines does not yet provide Swagger UI.
 
 ## Authentication and tenant scope
 

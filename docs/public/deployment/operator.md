@@ -52,7 +52,7 @@ bin/nines rules generate --offline \
 * A reachable Prometheus query endpoint and rule selectors that include `team-commerce` and the configured `release: monitoring` label.
 * An operator image available to the cluster.
 
-Check your target. `deploy/operator/operator.yaml` uses the published `ghcr.io/ishantanu/nines-operator:v0.1.0-alpha.4` image for `linux/amd64` and `linux/arm64`:
+Check your target. `deploy/operator/operator.yaml` uses the published `ghcr.io/ishantanu/nines-operator:v0.1.0-beta.1` image for `linux/amd64` and `linux/arm64`:
 
 ```sh
 kubectl config current-context
