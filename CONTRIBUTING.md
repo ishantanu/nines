@@ -51,7 +51,7 @@ make release-check
 
 ### Browser journeys
 
-`web/e2e` drives Chromium through the main user journeys against the real server, built from your tree, with a PostgreSQL database the harness (`integration/e2e`) creates from `TEST_DATABASE_URL` and drops afterwards. Credentials are generated per run. A change to something people do in the portal, such as signing in, managing users, budget burns or workflows, updates or adds a journey and passes `make test-e2e`; unit tests that render one component cannot see the page around it. CI runs the journeys on every push and keeps the report and traces of a failure for seven days.
+`web/e2e` drives Chromium through the main user journeys against the real server, built from your tree, with a PostgreSQL database the harness (`integration/e2e`) creates from `TEST_DATABASE_URL` and drops afterwards. Credentials are generated per run. A change to something people do in the portal, such as signing in, managing users, budget burns or workflows, updates or adds a journey and passes `make test-e2e`; unit tests that render one component cannot see the page around it. CI runs the journeys in the official Playwright image, which carries Chromium and its system libraries, and keeps the report and traces of a failure for seven days. When you upgrade `@playwright/test`, update that image's tag and digest in `.github/workflows/ci.yml` too.
 
 ### Changing the database schema
 
@@ -64,6 +64,8 @@ Format Go with `golangci-lint fmt`. Run frontend tests and `npm run build --pref
 Use a least-privilege API key and an explicit tenant for connected CLI/MCP work. Never commit `.env`, API keys, private recordings, database exports or provider responses. Development screenshots and historical lab reports are not public release evidence. The [public source export](docs/public/release.md) uses an allowlist and a file/path scan.
 
 ## Pull requests
+
+CI runs once per pull request and again on `main` after merging. A pull request that changes only documentation (`docs/`, issue templates and Markdown at the repository root) runs lint, unit and contract tests and skips the integration jobs that start backends, clusters and browsers; `scripts/ci/changes.py` decides, and every other change runs everything.
 
 Describe the user-visible problem, resulting behavior and verification. Keep changes scoped. Call out changes to calculation semantics, YAML fields, role checks or provider routing. A release candidate requires a green clean-checkout CI run; a local passing report alone is not a release.
 
