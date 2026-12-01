@@ -40,6 +40,7 @@ make test-intent-activation # explicit runtime inspection fixtures; no paid keys
 make test-providers   # synthetic provider/API/CLI/MCP contracts; no paid keys
 make check
 make test-integration  # requires TEST_DATABASE_URL for a disposable database
+make test-e2e          # browser journeys: real server, Chromium, a database it creates and drops
 make test-collector    # owns disposable PostgreSQL; race contracts and synthetic load
 make test-mimir       # starts/removes only its own loopback Mimir fixture
 make test-victoriametrics # disposable backend, synthetic interval-count acceptance
@@ -47,6 +48,10 @@ make test-operator    # private Docker API/controller; never uses your kubeconte
 make test-upgrade     # upgrades databases created by each published release; needs Docker and network
 make release-check
 ```
+
+### Browser journeys
+
+`web/e2e` drives Chromium through the main user journeys against the real server, built from your tree, with a PostgreSQL database the harness (`integration/e2e`) creates from `TEST_DATABASE_URL` and drops afterwards. Credentials are generated per run. A change to something people do in the portal, such as signing in, managing users, budget burns or workflows, updates or adds a journey and passes `make test-e2e`; unit tests that render one component cannot see the page around it. CI runs the journeys on every push and keeps the report and traces of a failure for seven days.
 
 ### Changing the database schema
 

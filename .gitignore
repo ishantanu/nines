@@ -46,3 +46,5 @@ backups/
 # Disposable collector acceptance artifacts.
 /collector-test-results.json
 /collector-acceptance.json
+/web/test-results/
+/web/playwright-report/

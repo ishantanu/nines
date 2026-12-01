@@ -11,7 +11,8 @@
     "format:check": "prettier --check src vite.config.ts tsconfig.json components.json index.html",
     "dev:site": "vite --config vite.site.config.ts --host 127.0.0.1",
     "build:site": "tsc --noEmit -p tsconfig.site.json && vite build --config vite.site.config.ts && node site-build.mjs",
-    "test:charts": "vitest run src/components/timeline.test.tsx src/components/chart-time-range.test.tsx src/lib/chart-contrast.test.ts src/lib/chart-range.test.ts src/lib/history.test.ts src/components/overview-charts.test.tsx src/components/home.test.tsx"
+    "test:charts": "vitest run src/components/timeline.test.tsx src/components/chart-time-range.test.tsx src/lib/chart-contrast.test.ts src/lib/chart-range.test.ts src/lib/history.test.ts src/components/overview-charts.test.tsx src/components/home.test.tsx",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@astryxdesign/core": "^0.7.16",
@@ -42,6 +43,7 @@
     "yaml": "^2.8.2"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "^4.2.1",
     "@types/node": "^26.6.6",
     "@types/react": "^19.2.0",
