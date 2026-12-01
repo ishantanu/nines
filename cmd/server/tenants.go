@@ -432,7 +432,8 @@ func buildTenant(ctx context.Context, t tenancy.Resolved, o tenantOptions) (tena
 	}
 	runtime := tenantRuntime{WorkflowWebhook: notification, ManagedSources: managed, IntentConversations: intentRepo, Replays: replayRepo, Investigations: invRepo, Workspace: httpapi.Workspace{ManagedSources: managed, IntentConversations: intentflow.New(svc, intentRepo), Replays: replay.New(svc, replayRepo), Investigations: investigation.New(svc, invRepo), Connections: connections, Rules: &rules.Manager{Tenant: t.Config.ID, Targets: ruleTargets, External: &operator.Publisher{Tenant: t.Config.ID, Store: st}}, ID: t.Config.ID, Name: t.Config.Name, Service: svc, Source: t.Config.Source, SourceAuth: auth, AccessConfig: t.Config.Access, Grants: t.Grants, Anonymous: len(t.Grants) == 0 && !o.identityEnabled, Workflows: wf, GitOps: gitDelivery}, Repository: repository, Webhook: t.Webhook}
 	if runs, ok := st.(store.WorkflowRunStore); ok {
-		engine := &automation.Engine{Tenant: t.Config.ID, Service: svc, Runs: runs, Reviews: runtime.Workspace.Investigations}
+		reviews := runtime.Workspace.Investigations
+		engine := &automation.Engine{Tenant: t.Config.ID, Service: svc, Runs: runs, Reviews: reviews, Model: func() rm.Model { return reviews.Model }}
 		if notification != nil {
 			engine.Notifier = webhookNotifier{notification}
 		}

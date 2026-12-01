@@ -86,6 +86,45 @@ func (s Skill) Validate() error {
 	if !text(s.Spec.Instructions, 1, 4000) {
 		return Invalid("instructions: 1 to 4000 bytes")
 	}
+	return validEvals(s.Spec.Evals)
+}
+
+func validEvals(evals []v1alpha1.SkillEval) error {
+	if len(evals) > 20 {
+		return Invalid("evals: at most 20")
+	}
+	seen := map[string]bool{}
+	for n, e := range evals {
+		where := "eval " + strconv.Itoa(n+1)
+		if !identifier.MatchString(e.Name) || seen[e.Name] {
+			return Invalid("%s: each eval needs a unique name of lowercase letters, digits and hyphens", where)
+		}
+		seen[e.Name] = true
+		if !text(e.Question, 1, 4000) {
+			return Invalid("eval %s: question: 1 to 4000 bytes", e.Name)
+		}
+		b, err := json.Marshal(e.Evidence)
+		if err != nil || len(e.Evidence) == 0 || len(b) > 12<<10 {
+			return Invalid("eval %s: evidence: a captured SLO context of at most 12 KiB", e.Name)
+		}
+		var ctx struct {
+			Resource struct {
+				ID string `json:"id"`
+			} `json:"resource"`
+		}
+		if json.Unmarshal(b, &ctx) != nil || !identifier.MatchString(ctx.Resource.ID) {
+			return Invalid("eval %s: evidence.resource.id must name the SLO it describes", e.Name)
+		}
+		phrases := append(append([]string{}, e.Expect.MustSay...), e.Expect.MustNotSay...)
+		if len(phrases) == 0 || len(e.Expect.MustSay) > 10 || len(e.Expect.MustNotSay) > 10 {
+			return Invalid("eval %s: expect: name at least one phrase, and at most 10 each in mustSay and mustNotSay", e.Name)
+		}
+		for _, p := range phrases {
+			if !text(p, 1, 200) {
+				return Invalid("eval %s: expect: each phrase is 1 to 200 bytes", e.Name)
+			}
+		}
+	}
 	return nil
 }
 
@@ -285,6 +324,7 @@ type AutomationRevision struct {
 	SavedBy     string                       `json:"savedBy"`
 	SavedByName string                       `json:"savedByName,omitempty"`
 	Approval    *v1alpha1.AutomationApproval `json:"approval,omitempty"`
+	Evaluations []v1alpha1.SkillEvaluation   `json:"evaluations,omitempty"`
 }
 
 // ErrSelfApproval refuses an approval by the revision's author.

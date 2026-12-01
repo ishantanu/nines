@@ -226,6 +226,18 @@ function EditorShell<T extends Editable>({
           <p className="break-all font-mono text-xs text-muted-foreground">
             SHA-256 {latest.digest}
           </p>
+          {latest.kind === "Skill" ? (
+            <p className="text-sm text-muted-foreground">
+              {(() => {
+                const b = latest.evaluations?.find(
+                  (e) => e.tier === "behaviour",
+                );
+                return b
+                  ? `Behaviour evaluation: ${b.passed} of ${b.total} passed with ${b.model?.model ?? "the model"}.`
+                  : "No behaviour evaluation recorded for this revision. Run it below before approving.";
+              })()}
+            </p>
+          ) : null}
           {latest.approval ? (
             <p className="text-sm text-muted-foreground">
               Approved by {latest.approval.byName || latest.approval.by} on{" "}

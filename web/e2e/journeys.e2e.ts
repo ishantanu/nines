@@ -235,3 +235,47 @@ test("a test run waits for a person when the review reports findings", async ({
     )
     .toContain("Look at the checkout evidence");
 });
+
+test("a skill's evals run in the contract tier, and approval shows what was evaluated", async ({
+  page,
+}) => {
+  await signIn(page, reviewer);
+  await page.goto(`/tenants/${tenant}/workflows`);
+  await page.getByRole("tab", { name: "Skills" }).click();
+  await page.getByRole("button", { name: "New skill", exact: true }).click();
+  await page.getByRole("button", { name: "Code", exact: true }).click();
+  await page.getByLabel("YAML").fill(`apiVersion: nines.dev/v1beta1
+kind: Skill
+metadata: {name: checkout-triage, project: shop}
+spec:
+  displayName: Checkout triage
+  scopeKinds: [ServiceLevelObjective]
+  tools: [read_context, read_assessment]
+  instructions: Say the budget impact is unknown when coverage is partial.
+  evals:
+    - name: partial-coverage-stays-unknown
+      evidence:
+        resource: {id: checkout}
+        measurement: {dataStatus: partial, coverage: 0.5, target: 0.99, reliability: 1}
+      question: Is checkout within target?
+      expect: {mustSay: [unknown], mustNotSay: [within target]}
+`);
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Save revision", exact: true })
+    .click();
+  await expect(page.getByText("Revision 1 awaiting approval")).toBeVisible();
+  await expect(
+    page.getByText(/No behaviour evaluation recorded for this revision/),
+  ).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Run contract checks", exact: true })
+    .click();
+  await expect(page.getByText("Contract checks: 1 of 1 passed")).toBeVisible();
+  // The server has no model, and says so.
+  await page
+    .getByRole("button", { name: "Run with the model", exact: true })
+    .click();
+  await expect(page.getByText(/no model is configured/)).toBeVisible();
+});

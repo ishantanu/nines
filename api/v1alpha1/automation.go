@@ -29,6 +29,46 @@ type SkillSpec struct {
 	// always allowed.
 	Tools        []string `json:"tools" yaml:"tools"`
 	Instructions string   `json:"instructions" yaml:"instructions"`
+	// Evals are the skill's test cases: synthetic captured evidence, a
+	// question, and what the answer must and must not say.
+	Evals []SkillEval `json:"evals,omitempty" yaml:"evals,omitempty"`
+}
+
+// SkillEval is one test case for a skill. Evidence has the shape of a
+// review's captured SLO context; use synthetic values, never production
+// telemetry.
+type SkillEval struct {
+	Name     string         `json:"name" yaml:"name"`
+	Evidence map[string]any `json:"evidence" yaml:"evidence"`
+	Question string         `json:"question" yaml:"question"`
+	Expect   SkillExpect    `json:"expect" yaml:"expect"`
+}
+
+// SkillExpect holds phrases the answer's summary and limitations must, or
+// must not, contain, compared without case.
+type SkillExpect struct {
+	MustSay    []string `json:"mustSay,omitempty" yaml:"mustSay,omitempty"`
+	MustNotSay []string `json:"mustNotSay,omitempty" yaml:"mustNotSay,omitempty"`
+}
+
+// SkillEvaluation is one run of a skill revision's evals. The contract tier
+// runs scripted model responses through the reviewer's own checks, without
+// a model; the behaviour tier asks the configured model each case.
+type SkillEvaluation struct {
+	Tier        string                `json:"tier"`
+	At          time.Time             `json:"at"`
+	By          string                `json:"by"`
+	Model       *ReviewModelRoute     `json:"model,omitempty"`
+	SuiteDigest string                `json:"suiteDigest"`
+	Passed      int                   `json:"passed"`
+	Total       int                   `json:"total"`
+	Cases       []SkillEvalCaseResult `json:"cases"`
+}
+type SkillEvalCaseResult struct {
+	Name     string   `json:"name"`
+	Passed   bool     `json:"passed"`
+	Answer   string   `json:"answer,omitempty"`
+	Problems []string `json:"problems,omitempty"`
 }
 
 // SkillTools are the read-only tools a tenant skill may allow.
@@ -133,6 +173,8 @@ type AutomationRevision struct {
 	// Approval is set once a person other than the author approved this
 	// revision; the newest approved revision is the active one.
 	Approval *AutomationApproval `json:"approval,omitempty"`
+	// Evaluations are the latest evaluation of a Skill revision per tier.
+	Evaluations []SkillEvaluation `json:"evaluations,omitempty"`
 }
 type AutomationApproval struct {
 	By     string    `json:"by"`

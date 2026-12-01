@@ -41,6 +41,50 @@ spec:
 - `instructions` are at most 4000 bytes. A model's output is treated as untrusted findings, never as an approval.
 - The names of the built-in skills, `reliability-review`, `measurement-review` and `evidence-check`, are reserved; a workflow can run those directly.
 
+## Evaluate a skill
+
+A skill carries its own test cases under `spec.evals`. Each case is a captured SLO context with synthetic values, never production telemetry, a question, and what the answer must and must not say:
+
+```yaml
+spec:
+  evals:
+    - name: partial-coverage-stays-unknown
+      evidence:
+        resource: {id: checkout}
+        measurement: {dataStatus: partial, coverage: 0.5, target: 0.99, reliability: 1}
+      question: Is checkout within target?
+      expect:
+        mustSay: [unknown]
+        mustNotSay: [within target]
+```
+
+Phrases are compared without case, against the answer's summary and limitations. A skill has at most 20 cases.
+
+Evals run in two tiers, through the same code a review uses: the same tools and budgets, citation check and output check.
+
+| Tier | Runs | Model | Shows |
+| --- | --- | --- | --- |
+| **Contract** | `nines skills test -f FILE`, offline; or **Run contract checks** | None: scripted answers | Each case's evidence can be reviewed by the skill, a well-formed answer is accepted, and the reviewer rejects an answer citing other evidence, a tool the skill does not allow, and an extra field. It says nothing about the skill's judgment. |
+| **Behaviour** | **Run with the model**, or `nines skills evaluate NAME --revision N --tier behaviour` | The tenant's review model | What the model answers each case, and whether it says what the case expects. It spends model budget. |
+
+- An evaluation from the portal or `nines skills evaluate` is kept on the revision it evaluated, the latest per tier, with the suite's digest and the model used.
+- The approval panel of a skill revision says whether a behaviour evaluation was recorded, and how it went, so the approver sees it before approving.
+- Run the contract tier in CI on every change to a skill file; it needs no server or credentials and exits non-zero when a case fails:
+
+```yaml
+# .github/workflows/skills.yml
+on: pull_request
+jobs:
+  skills:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for f in skills/*.yaml; do nines skills test -f "$f"; done
+```
+
+- Run the behaviour tier deliberately, after the skill is saved: it uses the model configured for reviews and its cost.
+
 ## Workflows
 
 A Workflow has one trigger and up to 20 steps that run in order.

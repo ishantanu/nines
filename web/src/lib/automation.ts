@@ -66,6 +66,22 @@ export type AutomationRevision = {
   savedBy: string;
   savedByName?: string;
   approval?: { by: string; byName?: string; at: string; reason?: string };
+  evaluations?: SkillEvaluation[];
+};
+export type SkillEvaluation = {
+  tier: "contract" | "behaviour";
+  at: string;
+  by: string;
+  model?: { provider: string; model: string };
+  suiteDigest: string;
+  passed: number;
+  total: number;
+  cases: {
+    name: string;
+    passed: boolean;
+    answer?: string;
+    problems?: string[];
+  }[];
 };
 export type AutomationResource = {
   kind: AutomationKind;
@@ -479,5 +495,18 @@ export function cancelRun(scope: RequestScope, run: WorkflowRun) {
       method: "POST",
       body: JSON.stringify({ expectedVersion: run.version }),
     },
+  );
+}
+
+export function evaluateSkill(
+  scope: RequestScope,
+  name: string,
+  revision: number,
+  tier: "contract" | "behaviour",
+) {
+  return api<SkillEvaluation>(
+    `/api/skill-definitions/${encodeURIComponent(name)}/revisions/${revision}/evaluations`,
+    scope,
+    { method: "POST", body: JSON.stringify({ tier }) },
   );
 }

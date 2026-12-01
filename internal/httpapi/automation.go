@@ -169,3 +169,30 @@ func (a *Server) workflowCancel(w http.ResponseWriter, r *http.Request) {
 	}
 	write(w, 200, run)
 }
+
+// skillEvaluate runs a Skill revision's evals: the contract tier without a
+// model, or the behaviour tier with the tenant's review model.
+func (a *Server) skillEvaluate(w http.ResponseWriter, r *http.Request) {
+	e := a.engine(w, r)
+	if e == nil {
+		return
+	}
+	revision, err := strconv.ParseInt(r.PathValue("revision"), 10, 64)
+	if err != nil || revision < 1 {
+		a.fail(w, r, model.Invalid("revision must be a positive number"))
+		return
+	}
+	var req struct {
+		Tier string `json:"tier"`
+	}
+	if err := decode(w, r, &req); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	out, err := e.EvaluateSkill(r.Context(), r.PathValue("name"), revision, req.Tier)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	write(w, 200, out)
+}
