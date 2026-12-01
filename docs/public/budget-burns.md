@@ -99,7 +99,7 @@ The impact is computed when you read the burn, never stored. The budget consumed
 ## Links and action items
 
 - **Links.** Each burn links to the incident in your response tool and to its postmortem. Mark the postmortem published once it is; that satisfies the [error budget policy](error-budget-policy.md#require-a-postmortem).
-- **Action items.** Record the follow-up work that prevents, detects or mitigates the next one, with an owner, a due date, and the SLO or journey it changes. Open items show on that SLO's or journey's page, overdue first, until marked done.
+- **Action items.** Record the follow-up work that prevents, detects or mitigates the next one, with an owner, a due date, and the SLO or journey it changes. Open items show on that SLO's or journey's page, overdue first, until marked done. Overdue items linked to an SLO are also listed in its error budget decision (`overdueActionItems`), so `nines budget` and CI see them; they never change the decision's state.
 - **Coverage gaps keep an action item.** A burn no SLO covers keeps one to define an SLO; a burn whose SLOs did not alert keeps one to tune their alerts, linked to those SLOs. Either can be marked done, never removed.
 - **Revisions.** Each change states the burn revision it was made against, so two people cannot overwrite each other. Changes go on the timeline with who made them.
 

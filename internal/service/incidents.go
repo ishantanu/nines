@@ -503,8 +503,19 @@ func (s *Service) RequiredPostmortems(ctx context.Context, slo string) ([]v1.Req
 
 // withRequiredPostmortems adds the incidents awaiting a required postmortem
 // to an SLO's budget decision, when its policy sets postmortemAbove.
+// It also adds the SLO's overdue action items, whatever the policy.
 func (s *Service) withRequiredPostmortems(ctx context.Context, c model.SLO, d *v1.ErrorBudgetDecision) {
-	if !s.IncidentsEnabled || c.ErrorBudgetPolicy == nil || c.ErrorBudgetPolicy.PostmortemAbove <= 0 {
+	if !s.IncidentsEnabled {
+		return
+	}
+	if items, err := s.OpenActionItems(ctx, c.ID, ""); err == nil {
+		for _, i := range items {
+			if i.Overdue {
+				d.OverdueActionItems = append(d.OverdueActionItems, v1.OverdueActionItem{BurnID: i.BurnID, BurnTitle: i.BurnTitle, ID: i.Item.ID, Title: i.Item.Title, Owner: i.Item.Owner, Due: i.Item.Due})
+			}
+		}
+	}
+	if c.ErrorBudgetPolicy == nil || c.ErrorBudgetPolicy.PostmortemAbove <= 0 {
 		return
 	}
 	if required, err := s.RequiredPostmortems(ctx, c.ID); err == nil && len(required) > 0 {

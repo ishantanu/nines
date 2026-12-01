@@ -133,6 +133,15 @@ export interface ErrorBudgetDecision {
     consumed: number;
     threshold: number;
   }[];
+  /** Open budget burn action items on this SLO that are past due. */
+  overdueActionItems?: {
+    burnId: string;
+    burnTitle: string;
+    id: string;
+    title: string;
+    owner?: string;
+    due: string;
+  }[];
   evidence?: {
     coverage: number;
     total: number;

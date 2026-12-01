@@ -33,6 +33,11 @@ function api(request: APIRequestContext) {
       }),
     alert: (signals: object[]) =>
       request.post("/api/burns/alerts", { headers, data: { signals } }),
+    budget: async (slo: string) => {
+      const r = await request.get(`/api/slos/${slo}/budget`, { headers });
+      expect(r.status(), await r.text()).toBe(200);
+      return r.json();
+    },
   };
 }
 
@@ -95,6 +100,26 @@ spec:
     page.getByRole("link", { name: /Open the postmortem/ }),
   ).toBeVisible();
   await expect(page.getByText("Published", { exact: true })).toBeVisible();
+
+  // A follow-up past its due date shows on the SLO and in its budget decision.
+  await page.getByRole("button", { name: "Add action item" }).click();
+  await page.getByLabel("Action 2", { exact: true }).fill("Cap client retries");
+  await page.getByLabel("Action 2 owner").fill("payments");
+  await page.getByLabel("Action 2 due").fill("2026-01-15");
+  await page.getByRole("combobox", { name: "Action 2 SLO" }).click();
+  await page.getByRole("option", { name: "Checkout availability" }).click();
+  await page.getByRole("button", { name: "Save action items" }).click();
+  await expect(
+    page.getByRole("button", { name: "Save action items" }),
+  ).toHaveCount(0);
+  await page.goto(`/tenants/${tenant}/slos/checkout`);
+  const open = page.locator('section[aria-labelledby="open-action-items"]');
+  await expect(open.getByText("Cap client retries")).toBeVisible();
+  await expect(open.getByText(/overdue/)).toBeVisible();
+  const decision = await api(request).budget("checkout");
+  expect(decision.overdueActionItems).toEqual([
+    expect.objectContaining({ title: "Cap client retries", owner: "payments" }),
+  ]);
 });
 
 test("an administrator adds a reviewer, who sets a password from the setup link", async ({
