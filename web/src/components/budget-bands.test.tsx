@@ -129,3 +129,29 @@ test("the decision lists incidents whose postmortem the policy requires", async 
   expect(text).toContain("Checkout errors");
   expect(text).toContain("No postmortem published yet");
 });
+
+test("a saved decision lists overdue action items", async () => {
+  const decision = {
+    state: "proceed",
+    message: "ok",
+    revision: 1,
+    evaluatedAt: "2026-11-18T00:00:00Z",
+    budgetRemainingFraction: 0.4,
+    overdueActionItems: [
+      {
+        burnId: "i1",
+        burnTitle: "Checkout errors",
+        id: "retry-budget",
+        title: "Cap client retries",
+        owner: "payments",
+        due: "2026-11-01",
+      },
+    ],
+  } as unknown as ErrorBudgetDecision;
+  await act(async () =>
+    root.render(<BudgetDecisionPanel decision={decision} frozen />),
+  );
+  const text = host.textContent ?? "";
+  expect(text).toContain("Overdue action items");
+  expect(text).toContain("Cap client retries (payments), due 2026-11-01");
+});

@@ -6427,6 +6427,11 @@ components:
         observedAt:
           format: date-time
           type: string
+        overdueActionItems:
+          description: Open budget burn action items on this SLO that are past their due date.
+          items:
+            $ref: '#/components/schemas/OverdueActionItem'
+          type: array
         owner:
           type: string
         policyDigest:
@@ -10151,6 +10156,28 @@ components:
           type: string
       required:
         - name
+      type: object
+    OverdueActionItem:
+      additionalProperties: false
+      properties:
+        burnId:
+          type: string
+        burnTitle:
+          type: string
+        due:
+          type: string
+        id:
+          type: string
+        owner:
+          type: string
+        title:
+          type: string
+      required:
+        - burnId
+        - burnTitle
+        - due
+        - id
+        - title
       type: object
     OwnerReference:
       additionalProperties: false

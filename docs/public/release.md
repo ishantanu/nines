@@ -77,8 +77,9 @@ git push origin v0.1.0-beta.1
 - Only the final draft job receives release-write permission.
   - It creates a **draft prerelease**, not a public announcement.
   - Review the assets, release notes and checksums in GitHub Releases, then publish the draft when satisfied.
-  - Reruns may refresh a draft for the same commit; they refuse to overwrite published releases or drafts for another commit. Binaries are not code-signed or notarized.
-  - Checksums provide integrity checking, not independent publisher authentication.
+  - Before drafting, it writes an SPDX SBOM for each archive with Syft, records GitHub build provenance for the archives, SBOMs, `SHA256SUMS` and `build.json`, and signs each archive, SBOM and `SHA256SUMS` with keyless Cosign, verifying every `.sigstore.json` bundle against the release workflow's identity. It needs `id-token: write` and `attestations: write` for that.
+  - Reruns may refresh a draft for the same commit; they refuse to overwrite published releases or drafts for another commit.
+  - The binaries are not Windows code-signed or Apple-notarized: that needs a publisher certificate and an Apple developer account, which the project does not have. On macOS, people approve the downloaded binaries once under Privacy & Security.
 - For an unpublished preview before tagging, manually run **Prepare release candidate** with the desired version. Its artifacts remain attached to the workflow run; it does not create a Git tag or release.
 
 ## Before the first push
@@ -121,6 +122,6 @@ git push origin v0.1.0-beta.1
 ```
 
 - The Release workflow prepares a draft.
-  - Verify its exact-commit `build.json`, all archives and `SHA256SUMS`, the image and chart digests, and smoke-test the locally runnable archive, then review and publish that draft.
+  - Verify its exact-commit `build.json`, all archives, `SHA256SUMS` and their signatures (the commands in the [release notes](release-notes.md)), the image and chart digests, and smoke-test the locally runnable archive, then review and publish that draft.
   - After publishing, make the chart package public once, and add `v0.1.0-beta.1` to the version list in `integration/upgrade/run.sh` so later builds keep upgrading it.
-  - Binary signatures and notarization remain unavailable.
+  - Notarization remains unavailable.

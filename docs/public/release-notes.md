@@ -26,6 +26,8 @@ The first beta of the self-hosted SLO and critical user journey platform.
 
 ## Upgrade notes
 
+The [upgrade guide](upgrading.md) has the steps for every upgrade and the notes for earlier releases.
+
 - Back up the complete PostgreSQL database, tenant and authentication files and the managed-connection encryption key before replacing a persistent instance. See [backup, restore and upgrades](deployment/backup-and-restore.md).
   - Migrations are recorded and cannot be undone by starting an older release: rolling back means restoring the backup.
 - **Experimental features are now off by default.** If you use Create from a goal, reliability reviews, workflows, agent evidence, session replay, Sloth and Pyrra migration, observed dependency discovery or budget burns, list them in `NINES_FEATURES` (or set it to `all`). A tenant that uses an experimental telemetry provider (VictoriaMetrics, Datadog, New Relic, Dash0 or Google Cloud) stops startup with the setting to add.
@@ -63,7 +65,18 @@ Deprecations are announced here, warned about where they are used, and listed in
 | Windows, Intel/AMD 64-bit | `windows_amd64.zip`    |
 | Windows, ARM 64-bit       | `windows_arm64.zip`    |
 
-- Verify the downloaded archives against `SHA256SUMS` before extracting. `build.json` identifies the exact source commit, version, target architectures and archive hashes. The checksums provide integrity checking; these binaries are not code-signed or notarized.
+- Each archive, its SPDX SBOM (`.spdx.json`) and `SHA256SUMS` are signed with keyless Cosign (`.sigstore.json` bundles), and GitHub records build provenance for them. `build.json` identifies the exact source commit, version, target architectures and archive hashes. Verify before extracting:
+
+  ```sh
+  v=v0.1.0-beta.1; a=nines_${v}_linux_amd64.tar.gz
+  cosign verify-blob --bundle "$a.sigstore.json" "$a" \
+    --certificate-identity "https://github.com/ishantanu/nines/.github/workflows/alpha-release.yml@refs/tags/$v" \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com
+  gh attestation verify "$a" --repo ishantanu/nines
+  sha256sum --check --ignore-missing SHA256SUMS
+  ```
+
+  The binaries are not Windows code-signed or Apple-notarized.
 - Container images for `linux/amd64` and `linux/arm64` are published as `ghcr.io/ishantanu/nines` and `ghcr.io/ishantanu/nines-operator`, tagged with this version, signed with keyless Cosign and with build provenance. The Helm chart is published as `oci://ghcr.io/ishantanu/charts/nines`, pinned to those images and signed the same way. Digests are listed at the end of these notes. See [container images](deployment/container-images.md).
 
 ## Quick start

@@ -56,6 +56,23 @@ export function BudgetDecisionPanel({
             </ul>
           </div>
         ) : null}
+        {/* The SLO page lists its open action items itself. */}
+        {frozen && decision.overdueActionItems?.length ? (
+          <div
+            className="rounded-md border border-amber-200 bg-amber-50 p-3 text-amber-900"
+            aria-label="Overdue action items"
+          >
+            <p className="font-medium">Overdue action items</p>
+            <ul className="mt-1 space-y-1">
+              {decision.overdueActionItems.map((a) => (
+                <li key={`${a.burnId}/${a.id}`}>
+                  {a.title} ({a.owner || "no owner"}), due {a.due}, from{" "}
+                  {a.burnTitle}.
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <dl className="grid gap-3 sm:grid-cols-3">
           <div>
             <dt className="text-muted-foreground">Remaining budget</dt>

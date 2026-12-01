@@ -66,6 +66,19 @@ type ErrorBudgetDecision struct {
 	// the policy requires (postmortemAbove) and that have none published yet.
 	// They never change State.
 	RequiredPostmortems []RequiredPostmortem `json:"requiredPostmortems,omitempty"`
+	// OverdueActionItems are open budget burn action items linked to this SLO
+	// and past their due date, oldest due first. They never change State.
+	OverdueActionItems []OverdueActionItem `json:"overdueActionItems,omitempty"`
+}
+
+// OverdueActionItem is a burn's follow-up work on an SLO that is past due.
+type OverdueActionItem struct {
+	BurnID    string `json:"burnId"`
+	BurnTitle string `json:"burnTitle"`
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Owner     string `json:"owner,omitempty"`
+	Due       string `json:"due"`
 }
 
 // RequiredPostmortem is a budget burn that consumed more budget than the

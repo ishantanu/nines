@@ -243,6 +243,11 @@ func TestIncidentLinksAndActionItems(t *testing.T) {
 	if err != nil || len(open) != 2 || open[0].Item.ID != "retry-budget" || !open[0].Overdue || open[1].Overdue {
 		t.Fatalf("%+v %v", open, err)
 	}
+	// The budget decision lists only the overdue one, with or without a policy.
+	d, err := f.svc.ErrorBudgetDecision(ctx, "checkout", 0)
+	if err != nil || len(d.OverdueActionItems) != 1 || d.OverdueActionItems[0].ID != "retry-budget" || d.OverdueActionItems[0].BurnID != i.ID || d.OverdueActionItems[0].Owner != "ana" {
+		t.Fatalf("%+v %v", d.OverdueActionItems, err)
+	}
 }
 
 // Impact uses the same arithmetic as status: bad events during the incident

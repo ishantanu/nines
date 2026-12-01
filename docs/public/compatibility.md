@@ -27,6 +27,20 @@ It applies to these surfaces:
   - A **patch** release (`v1.4.1`) only fixes defects.
 - Before `v1.0.0`, beta releases already follow the deprecation process below. Removals before `v1.0.0` are announced at least one release ahead and come with a migration path, as the [operator upgrade to v1beta1](deployment/operator.md#upgrade-to-v1beta1) does.
 
+## Supported releases
+
+| Release line                         | Bug fixes                     | Security fixes                                         |
+| ------------------------------------ | ----------------------------- | ------------------------------------------------------ |
+| Prereleases (alpha, beta, candidate) | The latest prerelease only    | The latest prerelease only                             |
+| Latest minor release (from `v1.0.0`) | Yes, in patch releases        | Yes                                                    |
+| Previous minor release               | No                            | For 6 months after the next minor release is published |
+| Older releases                       | No                            | No                                                     |
+
+- **Before `v1.0.0`**, fixes ship in the next prerelease and are not backported. Upgrade to the latest prerelease to receive them; the [upgrade guide](upgrading.md) covers every published release.
+- **From `v1.0.0`**, bug fixes go to the latest minor release, and security fixes also to the previous one for 6 months after its successor ships. A fix lands in a patch release of each supported line.
+- **Experimental capabilities** are fixed only in the latest release, whatever its line.
+- Report vulnerabilities privately, as [SECURITY.md](https://github.com/ishantanu/nines/blob/main/SECURITY.md) explains.
+
 ## Breaking and non-breaking changes
 
 A change is **breaking** if a correct use that worked before stops working or changes meaning. For example:
@@ -65,7 +79,7 @@ These are **not breaking**, so integrations must tolerate them:
 
 - Database migrations run automatically when the server starts and only move forward.
 - A server refuses to start against a database written by a newer release, rather than reading data it does not understand. To roll back across a schema change, restore the database backup taken before the upgrade.
-- You can upgrade directly from any earlier release in the same major version, and from the last minor release of the previous major version.
+- You can upgrade directly from any earlier release in the same major version, and from the last minor release of the previous major version. The [upgrade guide](upgrading.md) lists what each release needs from you.
 - Each release is tested by upgrading a database written by earlier releases (`make test-upgrade`).
 
 ## Current deprecations

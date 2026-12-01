@@ -375,6 +375,11 @@ export const docGroups: DocGroup[] = [
         "What changed in this release, how to upgrade and its current limits.",
       ),
       page(
+        "upgrading",
+        "Upgrading",
+        "Upgrade an installation safely, and what each release needs from you.",
+      ),
+      page(
         "site",
         "Website and docs",
         "Preview and maintain this static documentation site.",
