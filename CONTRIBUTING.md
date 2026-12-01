@@ -51,7 +51,7 @@ make release-check
 
 ### Browser journeys
 
-`web/e2e` drives Chromium through the main user journeys against the real server, built from your tree, with a PostgreSQL database the harness (`integration/e2e`) creates from `TEST_DATABASE_URL` and drops afterwards. Credentials are generated per run. A change to something people do in the portal, such as signing in, managing users, budget burns or workflows, updates or adds a journey and passes `make test-e2e`; unit tests that render one component cannot see the page around it. CI runs the journeys in the official Playwright image, which carries Chromium and its system libraries, and keeps the report and traces of a failure for seven days. When you upgrade `@playwright/test`, update that image's tag and digest in `.github/workflows/ci.yml` too.
+`web/e2e` drives Chromium through the main user journeys against the real server, built from your tree, with a PostgreSQL database the harness (`integration/e2e`) creates from `TEST_DATABASE_URL` and drops afterwards. Credentials are generated per run. A change to something people do in the portal, such as signing in, managing users, budget burns or workflows, updates or adds a journey and passes `make test-e2e`; unit tests that render one component cannot see the page around it. CI runs the journeys in the official Playwright image, which carries Chromium and its system libraries, and uploads the HTML report of every run as the `browser-journeys-report` artifact, kept for seven days, with traces and screenshots of any failed journey. Unzip it and run `npx --prefix web playwright show-report <folder>` to browse it. When you upgrade `@playwright/test`, update that image's tag and digest in `.github/workflows/ci.yml` too.
 
 ### Changing the database schema
 

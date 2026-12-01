@@ -173,11 +173,13 @@ jobs:
           npm run build --prefix web
       - name: Run the browser journeys against the real server
         run: npm run e2e --prefix web
-      - name: Keep the report and traces of a failure
-        if: failure()
+      # The HTML report from every run; traces and screenshots only exist for
+      # failed journeys.
+      - name: Keep the HTML report, and traces of any failure
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-journeys
+          name: browser-journeys-report
           path: |
             web/playwright-report
             web/test-results
