@@ -29,7 +29,7 @@ func TestContractStructureAndRegisteredRoutes(t *testing.T) {
 		t.Fatal("unexpected OpenAPI version")
 	}
 	info, ok := spec["info"].(map[string]any)
-	if !ok || info["version"] != "0.1.0-alpha.4" {
+	if !ok || info["version"] != "0.1.0-beta.1" {
 		t.Fatal("unexpected contract version")
 	}
 	paths, ok := spec["paths"].(map[string]any)

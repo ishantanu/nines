@@ -21,7 +21,7 @@ The release goal is one reproducible path from a clean clone to a working local 
 - The [local verification record](verification.md) records completed checks and limitations.
   - These checkboxes track implemented release preparation, not GitHub execution results. The public source repository is `ishantanu/nines`.
   - The manual candidate workflow never creates tags or releases.
-  - The alpha tag workflow prepares a draft prerelease for maintainer review; publication remains explicit.
+  - The release tag workflow prepares a draft prerelease for maintainer review; publication remains explicit.
 
 ## Source export
 
@@ -39,7 +39,7 @@ make public-source
 
 ## Candidate assets
 
-- `make release VERSION=v0.1.0-alpha.4` prepares archives for the selected build targets; it does not publish anything.
+- `make release VERSION=v0.1.0-beta.1` prepares archives for the selected build targets; it does not publish anything.
   - Override `RELEASE_TARGETS` for a smaller local proof.
   - The builder requires a version, collects dependency notices, includes CLI/server/MCP/operator binaries and emits SHA-256 checksums and build metadata.
   - The operator is included, with executable/archive checks and a container recipe for extracted Linux archives.
@@ -50,20 +50,20 @@ make public-source
   - A maintainer reviews the exact commit, all release gates and assets before taking the final publication step.
   - Public SDK installation requires the selected repository and version to be published.
 
-## Tag-based alpha binaries
+## Tag-based releases
 
-- After merging the release workflow into `main`, wait for a successful **CI** run on the exact commit you intend to release. Tags such as `v0.1.0-alpha.4` trigger **Alpha release**. The workflow accepts only numbered alpha tags on commits reachable from `main` with successful main-branch CI.
+- After merging the release workflow into `main`, wait for a successful **CI** run on the exact commit you intend to release. Tags such as `v0.1.0-beta.1` trigger **Release**. The workflow accepts only numbered alpha or beta tags, such as `v0.1.0-alpha.4` or `v0.1.0-beta.1`, on commits reachable from `main` with successful main-branch CI.
 
 ```sh
 git fetch origin --tags
-git tag -s v0.1.0-alpha.4 <tested-main-commit> -m "Nines v0.1.0-alpha.4"
-git push origin v0.1.0-alpha.4
+git tag -s v0.1.0-beta.1 <tested-main-commit> -m "Nines v0.1.0-beta.1"
+git push origin v0.1.0-beta.1
 ```
 
 - Choose the next unused version; never move a published version tag.
   - Tag signing uses your local Git signing configuration.
   - If CI is still running when the tag is pushed, validation fails with an explanation; rerun the workflow after CI succeeds.
-- Before tagging, update `deploy/kubernetes/deployment.yaml` and `deploy/operator/operator.yaml` to the new version's `ghcr.io/ishantanu/...` image tags. Validation refuses a tag whose manifests reference another version.
+- Before tagging, update `deploy/kubernetes/deployment.yaml` and `deploy/operator/operator.yaml` to the new version's `ghcr.io/ishantanu/...` image tags, and `charts/nines/Chart.yaml` to the new `version` (without the `v`) and `appVersion`. Validation refuses a tag whose manifests or chart reference another version.
 - The workflow reuses the candidate builder to prepare Linux, macOS and Windows archives for amd64 and arm64.
   - Linux and macOS `.tar.gz` archives contain the CLI, server, MCP adapter and Kubernetes operator; Windows `.zip` archives contain the CLI, server and MCP adapter as `.exe` files. All include examples, docs and dependency licenses. `SHA256SUMS` covers all archives and `build.json`; the manifest identifies the exact version, commit and targets.
   - The workflow verifies metadata, archive inventory and checksums, smoke-tests the Linux amd64 CLI and server, and runs the Windows amd64 CLI on a Windows runner, including a configuration write and read.
@@ -73,6 +73,7 @@ git push origin v0.1.0-alpha.4
   - It needs `packages: write`, `id-token: write` and `attestations: write`, granted to that job only.
   - The first push creates each package as **private**. Once, after the first release, open each package's settings on GitHub and set its visibility to **Public**, so `docker pull` works without signing in.
   - The draft release notes end with both image digests.
+- The **chart** job packages `charts/nines` with the image digests just published, pushes it to `oci://ghcr.io/ishantanu/charts/nines` and signs it with keyless Cosign. The draft notes add the install command and the chart digest. Like the images, the chart package starts **private**; make it public once after the first release that publishes it.
 - Only the final draft job receives release-write permission.
   - It creates a **draft prerelease**, not a public announcement.
   - Review the assets, release notes and checksums in GitHub Releases, then publish the draft when satisfied.
@@ -100,28 +101,26 @@ python3 scripts/release/source.py --publication
   - Commit with your configured signing key, push to `ishantanu/nines`, and inspect the CI and Pages runs before tagging a release.
   - See the [local verification record](verification.md) for the checks already performed and their limits.
 
-## Alpha.4 preparation
+## Beta.1 preparation
 
-- The next candidate is `v0.1.0-alpha.4`; `v0.1.0-alpha.3` is already tagged and released, so never move or reuse it.
-  - Existing alpha.1 to alpha.3 drafts and their assets are historical candidates; do not reuse their build metadata for a newer commit or move an existing tag.
-  - The versioned [alpha notes](alpha-release-notes.md) describe this candidate and its experimental boundaries.
+- The next release is `v0.1.0-beta.1`, the first beta: the Beta milestone is complete and the [compatibility and deprecation policy](compatibility.md) applies from it. `v0.1.0-alpha.4` is published; never move or reuse it.
+  - The [release notes](release-notes.md) describe this release, its upgrade notes, deprecations and experimental boundaries.
+  - The preparation PR updates the image tags in `deploy/`, the chart version, the OpenAPI contract version and the changelog.
 - Before tagging, merge the preparation PR, require green CI on that exact main commit, and confirm the Product site build.
-  - CI checks default and optional Jev Compose selection without real model credentials or paid calls.
-  - The ordinary Prometheus and Mimir tenant files must contain no Jev route; only the selected optional files do.
-  - Provider access still requires the configured server key, enabled tenant policy and consent for each run.
-- Rehearse a clean Prometheus and Mimir deployment with isolated project names and unused loopback ports.
-  - Verify login, CLI reads, source queries, automatic recording/burn rules and their current runtime output.
-  - Exercise database restart and restore into a separately named database with providers and external writers disabled.
+- Rehearse an upgrade from `v0.1.0-alpha.4`: CI's upgrade test covers the database, and the operator test covers the v1beta1 CRD migration.
+  - On a clean Prometheus and Mimir deployment, verify sign-in, CLI reads, collection, automatic recording and burn rules, and their current runtime output.
+  - Install the chart from the checkout on a disposable cluster (`make test-helm`).
   - Never run destructive verifiers against a user's normal playground.
 
-After the tested commit is merged, create the unused tag:
+After the tested commit is merged, create the tag:
 
 ```sh
 git fetch origin --tags
-git tag -s v0.1.0-alpha.4 <tested-main-commit> -m "Nines v0.1.0-alpha.4"
-git push origin v0.1.0-alpha.4
+git tag -s v0.1.0-beta.1 <tested-main-commit> -m "Nines v0.1.0-beta.1"
+git push origin v0.1.0-beta.1
 ```
 
-- The Alpha release workflow prepares a draft.
-  - Verify its exact-commit `build.json`, all four architecture archives and `SHA256SUMS`, smoke-test the locally runnable archive, then review and publish that draft.
-  - A local dirty-tree preview is evidence for preparation only and cannot replace the final clean tagged artifacts. Binary signatures and notarization remain unavailable.
+- The Release workflow prepares a draft.
+  - Verify its exact-commit `build.json`, all archives and `SHA256SUMS`, the image and chart digests, and smoke-test the locally runnable archive, then review and publish that draft.
+  - After publishing, make the chart package public once, and add `v0.1.0-beta.1` to the version list in `integration/upgrade/run.sh` so later builds keep upgrading it.
+  - Binary signatures and notarization remain unavailable.

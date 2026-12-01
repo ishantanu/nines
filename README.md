@@ -17,7 +17,7 @@ Service level objectives and critical user journeys as versioned YAML, with a po
 - **Work with agents:** use provider-configurable models, deterministic CLI skills and tenant-scoped MCP tools over stdio or opt-in [remote OAuth HTTP](docs/public/remote-mcp.md).
 - **Run it yourself:** use native binaries for Linux, macOS and Windows, [signed container images](docs/public/deployment/container-images.md), Docker Compose, or Kubernetes with a [Helm chart](docs/public/deployment/kubernetes.md#install-with-helm).
 
-**Pre-release MVP, under active development.** Resources use `nines.dev/v1beta1` YAML; `nines.dev/v1alpha1` is still accepted. The [compatibility and deprecation policy](docs/public/compatibility.md) states what you can rely on across releases. Model-assisted workflows, visual evaluations and session replay are experimental; production-scale readiness has not been established.
+**Beta, under active development.** The stable core is covered by the [compatibility and deprecation policy](docs/public/compatibility.md), which states what you can rely on across releases. Resources use `nines.dev/v1beta1` YAML; `nines.dev/v1alpha1` is still accepted. Experimental features, such as incidents, model-assisted workflows and session replay, are off unless the server turns them on; production-scale readiness has not been established.
 
 <a href="docs/public/brand/nines-overview.jpg">
   <img src="docs/public/brand/nines-overview.jpg" alt="Nines overview with synthetic SLO attainment, error budgets and linked critical user journeys" width="760">
@@ -68,7 +68,7 @@ Or run a released image without cloning. A container listens on all interfaces, 
 
 ```sh
 export API_TOKEN="$(openssl rand -hex 24)"; echo "$API_TOKEN"
-docker run --rm -p 127.0.0.1:8080:8080 -e API_TOKEN ghcr.io/ishantanu/nines:v0.1.0-alpha.4 -demo
+docker run --rm -p 127.0.0.1:8080:8080 -e API_TOKEN ghcr.io/ishantanu/nines:v0.1.0-beta.1 -demo
 ```
 
 - Includes synthetic SLOs of several types (availability, latency, freshness, sessions and throughput), critical user journeys with an agentic run objective, and critical/warning burn policies. The typed SLOs read from an in-process synthetic source; the demo contacts no external service.
@@ -175,13 +175,14 @@ bin/nines apply --context production -f reviewed.yaml --expected-revision 0 --ag
 
 See [supported limits](https://ishantanu.github.io/nines/docs/operations/), [experimental features](https://ishantanu.github.io/nines/docs/experimental/) and [verification evidence](https://ishantanu.github.io/nines/docs/verification/).
 
-## Alpha binaries and images
+## Binaries, images and the Helm chart
 
 - Download Linux, macOS and Windows archives for amd64 and arm64 from [GitHub Releases](https://github.com/ishantanu/nines/releases).
 - Archives contain the CLI, server, MCP adapter, examples and dependency licences; Linux and macOS archives also include the operator.
 - Signed multi-architecture images: `ghcr.io/ishantanu/nines` (server) and `ghcr.io/ishantanu/nines-operator`, tagged with the release version. See [container images](https://ishantanu.github.io/nines/docs/deployment/container-images/).
+- A signed Helm chart, `oci://ghcr.io/ishantanu/charts/nines`, pinned to the release images. See [Kubernetes](https://ishantanu.github.io/nines/docs/deployment/kubernetes/#install-with-helm).
 - Verify `SHA256SUMS` and the source commit in `build.json`.
-- Read the [release process](https://ishantanu.github.io/nines/docs/release/#tag-based-alpha-binaries) before publishing tags.
+- Read the [release process](https://ishantanu.github.io/nines/docs/release/#tag-based-releases) before publishing tags.
 
 ## Documentation
 

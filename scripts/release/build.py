@@ -36,7 +36,7 @@ def main():
     p.add_argument("--require-clean", action="store_true")
     a = p.parse_args()
     if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", a.version):
-        p.error("provide an explicit release version such as v0.1.0-alpha.1")
+        p.error("provide an explicit release version such as v0.1.0-beta.1")
     targets = a.targets.split(",")
     if len(set(targets)) != len(targets) or not set(targets) <= SUPPORTED:
         p.error("unsupported or duplicate build target")

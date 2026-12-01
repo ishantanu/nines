@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare release notes from docs/public/alpha-release-notes.md.
+"""Prepare release notes from docs/public/release-notes.md.
 
 The guide links to other guides with relative paths, which work on the
 documentation site but not in a GitHub release. This rewrites each relative

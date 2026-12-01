@@ -37,7 +37,7 @@ class ReleaseNotesLinkTests(unittest.TestCase):
             self.assertEqual(notes.rewrite(text), text)
 
     def test_notes_must_state_deprecations(self):
-        notes.check((ROOT / "docs/public/alpha-release-notes.md").read_text())
+        notes.check((ROOT / "docs/public/release-notes.md").read_text())
         for text in [
             "# v1\n\n## Changes\n\nStuff.\n",
             "# v1\n\n## Deprecations\n\n## Downloads\n",
@@ -51,7 +51,7 @@ class ReleaseNotesLinkTests(unittest.TestCase):
             notes.rewrite("[readme](../../README.md)")
 
     def test_published_notes_have_no_relative_markdown_links(self):
-        source = (ROOT / "docs/public/alpha-release-notes.md").read_text()
+        source = (ROOT / "docs/public/release-notes.md").read_text()
         out = notes.rewrite(source)
         self.assertGreater(out.count(SITE), 5)
         self.assertEqual(re.findall(r"\]\((?!https?://|#)[^)]*\)", out), [])

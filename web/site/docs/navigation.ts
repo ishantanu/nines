@@ -370,9 +370,9 @@ export const docGroups: DocGroup[] = [
         "Build, verify and publish an attributable release candidate.",
       ),
       page(
-        "alpha-release-notes",
-        "Alpha release notes",
-        "Review installation details and current alpha limitations.",
+        "release-notes",
+        "Release notes",
+        "What changed in this release, how to upgrade and its current limits.",
       ),
       page(
         "site",

@@ -61,7 +61,7 @@ spec:
       containers:
         - name: migrate
           # The release you are upgrading to; it must match operator.yaml.
-          image: ghcr.io/ishantanu/nines-operator:v0.1.0-alpha.4
+          image: ghcr.io/ishantanu/nines-operator:v0.1.0-beta.1
           imagePullPolicy: IfNotPresent
           args: [migrate]
           resources:

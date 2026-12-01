@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: 'Nines HTTP API: reviewed SLO workflows'
-  version: 0.1.0-alpha.4
+  version: 0.1.0-beta.1
   description: The bearer-token HTTP API. Operations marked x-nines-maturity experimental belong to experimental features and may change in any release; see the compatibility policy. Every stable route is described here except browser sign-in and session routes, listed in api/openapi/scope.yaml. Resource manifests use nines.dev/v1beta1 or v1alpha1; HTTP paths are not URL-versioned.
 servers:
   - url: /
