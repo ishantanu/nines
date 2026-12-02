@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { sloType } from "@/lib/slo-types";
 import { FormField } from "@/components/ui/form-layout";
 import { Button } from "@/components/ui/button";
@@ -25,14 +25,30 @@ export function LabelsEditor({
   disabled?: boolean;
 }) {
   const id = useId();
-  const rows = labelRows(value);
+  // Rows being edited live here, so a new, still empty row stays on screen;
+  // the labels it yields go up. A change from elsewhere, such as YAML,
+  // replaces the rows.
+  const [rows, setRows] = useState(() => labelRows(value));
+  const incoming = JSON.stringify(value ?? null);
+  const emitted = useRef(incoming);
+  useEffect(() => {
+    if (incoming === emitted.current) return;
+    emitted.current = incoming;
+    setRows(labelRows(value));
+  }, [incoming, value]);
   const set = (next: LabelRow[]) => {
+    setRows(next);
+    let labels: Record<string, string> | undefined;
     try {
-      onChange(labelsFromRows(next));
+      labels = labelsFromRows(next);
     } catch {
       // Keep typing: invalid drafts are reported when the definition is built.
-      onChange(Object.fromEntries(next.map((r) => [r.key, r.value])));
+      labels = Object.fromEntries(
+        next.filter((r) => r.key || r.value).map((r) => [r.key, r.value]),
+      );
     }
+    emitted.current = JSON.stringify(labels ?? null);
+    onChange(labels);
   };
   return (
     <fieldset className="space-y-2 rounded-md border p-4" disabled={disabled}>

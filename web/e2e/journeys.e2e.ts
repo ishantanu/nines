@@ -304,3 +304,19 @@ spec:
     .click();
   await expect(page.getByText(/no model is configured/)).toBeVisible();
 });
+
+test("labels added while defining an SLO reach its YAML", async ({ page }) => {
+  await signIn(page, admin);
+  await page.goto(`/tenants/${tenant}/slos`);
+  await page.getByRole("button", { name: "Define objective" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText(/^Optional settings: per-customer, labels/).click();
+  await dialog.getByRole("button", { name: "Add label" }).click();
+  // The new row stays until it is filled in.
+  await dialog.getByLabel("Label name").last().fill("team");
+  await dialog.getByLabel("Value", { exact: true }).last().fill("payments");
+  await dialog.getByRole("tab", { name: "YAML" }).click();
+  await expect(
+    dialog.getByLabel("ServiceLevelObjective manifest (YAML)"),
+  ).toHaveValue(/labels:\s*\n\s*team: payments/);
+});

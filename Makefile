@@ -25,7 +25,7 @@ test-providers:
 
 test-integration:
 	@test -n "$$TEST_DATABASE_URL" || (echo 'Set TEST_DATABASE_URL to a dedicated test database'; exit 1)
-	go test -race -count=1 -json ./... > database-test-results.json || { python3 scripts/release/check-tests.py database-test-results.json --required database; exit 1; }
+	go test -race -count=1 $(if $(COVERPROFILE),-covermode=atomic -coverpkg=./... -coverprofile=$(COVERPROFILE)) -json ./... > database-test-results.json || { python3 scripts/release/check-tests.py database-test-results.json --required database; exit 1; }
 	python3 scripts/release/check-tests.py database-test-results.json --required database
 test-e2e:
 	@test -n "$$TEST_DATABASE_URL" || (echo 'Set TEST_DATABASE_URL to a PostgreSQL server where the suite may create and drop a database'; exit 1)

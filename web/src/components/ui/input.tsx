@@ -135,11 +135,7 @@ function Input({
       "data-slot": "input",
       label: ariaLabel ?? "",
       isLabelHidden: true,
-      isDisabled: disabled,
-      isReadOnly: readOnly,
       isRequired: rest.required,
-      hasAutoFocus: autoFocus,
-      htmlName: name,
       width: "100%",
       status,
       ...splitFieldClasses(className),
@@ -148,6 +144,10 @@ function Input({
       return (
         <NumberInput
           {...common}
+          isDisabled={disabled}
+          isReadOnly={readOnly}
+          hasAutoFocus={autoFocus}
+          htmlName={name}
           value={num(value)}
           min={num(rest.min)}
           max={num(rest.max)}
@@ -161,8 +161,11 @@ function Input({
         />
       );
     return (
+      // DateTimeInput has no read-only, autofocus or form-name props: a
+      // read-only date-time shows as disabled.
       <DateTimeInput
         {...common}
+        isDisabled={disabled || readOnly}
         value={(value || undefined) as ISODateTimeString | undefined}
         min={(rest.min as ISODateTimeString | undefined) || undefined}
         max={(rest.max as ISODateTimeString | undefined) || undefined}
