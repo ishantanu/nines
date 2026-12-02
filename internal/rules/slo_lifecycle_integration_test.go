@@ -129,7 +129,7 @@ func realLifecycleAndMinEvents(t *testing.T, kind, base, directory string) {
 		}
 		alerts := 0
 		for _, rule := range plan.Group.Rules {
-			if rule.Alert != "" {
+			if rule.Alert == "NinesSLOBurnRate" {
 				alerts++
 			}
 		}

@@ -2,6 +2,7 @@ import {
   providerLabel,
   supportsMetricDiscovery,
 } from "@/lib/telemetry-providers";
+import { DEFAULT_MIN_COVERAGE } from "@/lib/v1beta1";
 import { useEffect, useState } from "react";
 import { parse } from "yaml";
 import { stringifyDefinition as stringify } from "@/lib/definition-yaml";
@@ -188,7 +189,7 @@ export function MeasurementBindings({ scope }: { scope: RequestScope }) {
               longWindowSeconds: 3600,
               burnRate: 14.4,
               forSeconds: 120,
-              minCoverage: 1,
+              minCoverage: DEFAULT_MIN_COVERAGE,
             },
           }),
         }),

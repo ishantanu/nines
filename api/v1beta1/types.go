@@ -118,7 +118,8 @@ type BurnRatePolicy struct {
 	LongWindow  Duration  `json:"longWindow" yaml:"longWindow"`
 	BurnRate    float64   `json:"burnRate" yaml:"burnRate"`
 	For         *Duration `json:"for,omitempty" yaml:"for,omitempty"`
-	// MinCoverage defaults to 1, full coverage of both windows.
+	// MinCoverage is the share of each window that must be measured; it
+	// defaults to v1alpha1.DefaultMinCoverage (0.8).
 	MinCoverage *float64 `json:"minCoverage,omitempty" yaml:"minCoverage,omitempty"`
 	MinEvents   float64  `json:"minEvents,omitempty" yaml:"minEvents,omitempty"`
 	Confidence  float64  `json:"confidence,omitempty" yaml:"confidence,omitempty"`

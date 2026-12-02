@@ -193,7 +193,7 @@ func TestRealOperatorControllerConformance(t *testing.T) {
 		alertCount := 0
 		for _, group := range groups.Groups {
 			for _, rule := range group.Rules {
-				if rule.Alert != "" {
+				if rule.Alert == "NinesSLOBurnRate" {
 					alertCount++
 				}
 			}

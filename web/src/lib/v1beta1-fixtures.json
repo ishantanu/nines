@@ -126,7 +126,8 @@
               "shortWindow": "5m",
               "longWindow": "1h",
               "burnRate": 14.4,
-              "for": "2m"
+              "for": "2m",
+              "minCoverage": 1
             },
             {
               "name": "sustained-burn",
@@ -134,7 +135,8 @@
               "shortWindow": "30m",
               "longWindow": "6h",
               "burnRate": 6,
-              "for": "5m"
+              "for": "5m",
+              "minCoverage": 1
             }
           ]
         }
@@ -277,7 +279,8 @@
               "shortWindow": "5m",
               "longWindow": "1h",
               "burnRate": 14.4,
-              "for": "2m"
+              "for": "2m",
+              "minCoverage": 1
             },
             {
               "name": "sustained-burn",
@@ -285,7 +288,8 @@
               "shortWindow": "30m",
               "longWindow": "6h",
               "burnRate": 6,
-              "for": "5m"
+              "for": "5m",
+              "minCoverage": 1
             }
           ]
         }
@@ -375,7 +379,8 @@
               "shortWindow": "5m",
               "longWindow": "1h",
               "burnRate": 14.4,
-              "for": "2m"
+              "for": "2m",
+              "minCoverage": 1
             },
             {
               "name": "sustained-burn",
@@ -383,7 +388,8 @@
               "shortWindow": "30m",
               "longWindow": "6h",
               "burnRate": 6,
-              "for": "5m"
+              "for": "5m",
+              "minCoverage": 1
             }
           ]
         }
@@ -611,7 +617,7 @@
               "longWindowSeconds": 3600,
               "burnRate": 14.4,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             },
             {
               "name": "sustained-burn",
@@ -620,7 +626,7 @@
               "longWindowSeconds": 21600,
               "burnRate": 6,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             },
             {
               "name": "slow-burn",
@@ -629,7 +635,7 @@
               "longWindowSeconds": 259200,
               "burnRate": 1,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             }
           ]
         }
@@ -744,7 +750,7 @@
               "longWindowSeconds": 3600,
               "burnRate": 14.4,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             },
             {
               "name": "sustained-burn",
@@ -753,7 +759,7 @@
               "longWindowSeconds": 21600,
               "burnRate": 6,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             },
             {
               "name": "slow-burn",
@@ -762,7 +768,7 @@
               "longWindowSeconds": 259200,
               "burnRate": 1,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             }
           ]
         }
@@ -822,7 +828,7 @@
               "longWindowSeconds": 3600,
               "burnRate": 14.4,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             },
             {
               "name": "sustained-burn",
@@ -831,7 +837,7 @@
               "longWindowSeconds": 21600,
               "burnRate": 6,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             },
             {
               "name": "slow-burn",
@@ -840,7 +846,7 @@
               "longWindowSeconds": 259200,
               "burnRate": 1,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             }
           ]
         }
@@ -892,7 +898,7 @@
               "longWindowSeconds": 21600,
               "burnRate": 6,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             },
             {
               "name": "slow-burn",
@@ -901,7 +907,7 @@
               "longWindowSeconds": 259200,
               "burnRate": 1,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             }
           ]
         }
@@ -955,7 +961,7 @@
               "longWindowSeconds": 3600,
               "burnRate": 14.4,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             },
             {
               "name": "sustained-burn",
@@ -964,7 +970,7 @@
               "longWindowSeconds": 21600,
               "burnRate": 6,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             }
           ]
         }
@@ -1010,7 +1016,7 @@
               "longWindowSeconds": 3600,
               "burnRate": 14.4,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             },
             {
               "name": "sustained-burn",
@@ -1019,7 +1025,7 @@
               "longWindowSeconds": 21600,
               "burnRate": 6,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             },
             {
               "name": "slow-burn",
@@ -1028,7 +1034,7 @@
               "longWindowSeconds": 259200,
               "burnRate": 1,
               "forSeconds": 0,
-              "minCoverage": 1
+              "minCoverage": 0.8
             }
           ]
         }
@@ -1086,7 +1092,7 @@
             "longWindowSeconds": 3600,
             "burnRate": 14.4,
             "forSeconds": 120,
-            "minCoverage": 1
+            "minCoverage": 0.8
           }
         }
       },

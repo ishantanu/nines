@@ -22,6 +22,7 @@ An SLO's name is its stable identity for critical user journey links and clients
 - The API/CLI uses the same revision checks.
   - A stale editor or client receives a conflict instead of overwriting another change.
   - A matching definition is a no-op and does not create an archive or reset coverage.
+  - An edit that keeps the measurement (connection, queries, step and interval judging) keeps its interval history, so generated burn alerts keep working across the edit. A measurement change starts new history; see [generated alerts](deployment/metrics-and-rules.md#generated-alerts-edits-and-missing-data).
 - The default SLO owns `spec.measurement`; edit it and the objective together. No separate measurement revision needs changing.
   - A guided edit retains the stored intent description and journey reference, and synchronizes its measurement, scope, objective and policy fields with the resulting reviewed SLO.
   - This authoring context is not a new model recommendation or approval: the original conversation, frozen recommendation evidence and audit history remain attached to their original revisions.

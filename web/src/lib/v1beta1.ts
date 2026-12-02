@@ -86,6 +86,10 @@ type HubPolicy = {
   confidence?: number;
 };
 
+// The share of each alert window that must be measured when a policy does
+// not say; v1alpha1.DefaultMinCoverage on the server.
+export const DEFAULT_MIN_COVERAGE = 0.8;
+
 const standardPolicies: HubPolicy[] = [
   {
     name: "fast-burn",
@@ -94,7 +98,7 @@ const standardPolicies: HubPolicy[] = [
     longWindowSeconds: 3600,
     burnRate: 14.4,
     forSeconds: 0,
-    minCoverage: 1,
+    minCoverage: DEFAULT_MIN_COVERAGE,
   },
   {
     name: "sustained-burn",
@@ -103,7 +107,7 @@ const standardPolicies: HubPolicy[] = [
     longWindowSeconds: 21600,
     burnRate: 6,
     forSeconds: 0,
-    minCoverage: 1,
+    minCoverage: DEFAULT_MIN_COVERAGE,
   },
   {
     name: "slow-burn",
@@ -112,7 +116,7 @@ const standardPolicies: HubPolicy[] = [
     longWindowSeconds: 259200,
     burnRate: 1,
     forSeconds: 0,
-    minCoverage: 1,
+    minCoverage: DEFAULT_MIN_COVERAGE,
   },
 ];
 
@@ -271,7 +275,8 @@ export function sloToBeta(hub: SLODefinition): Obj {
         longWindow: seconds(p.longWindowSeconds),
         burnRate: p.burnRate,
         for: p.forSeconds > 0 ? seconds(p.forSeconds) : undefined,
-        minCoverage: p.minCoverage !== 1 ? p.minCoverage : undefined,
+        minCoverage:
+          p.minCoverage !== DEFAULT_MIN_COVERAGE ? p.minCoverage : undefined,
         minEvents: p.minEvents,
         confidence: p.confidence,
       },
@@ -453,7 +458,10 @@ export function sloFromBeta(beta: unknown): {
           burnRate: p.burnRate,
           forSeconds:
             p.for !== undefined ? wholeSeconds(p.for, `policies[${i}].for`) : 0,
-          minCoverage: typeof p.minCoverage === "number" ? p.minCoverage : 1,
+          minCoverage:
+            typeof p.minCoverage === "number"
+              ? p.minCoverage
+              : DEFAULT_MIN_COVERAGE,
           minEvents: p.minEvents,
           confidence: p.confidence,
         },

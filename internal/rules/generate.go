@@ -4,6 +4,7 @@ package rules
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strconv"
 
@@ -109,6 +110,22 @@ func compile(s model.SLO, tenant, ownerUID string) (Group, error) {
 	add := func(name, expr string, window int64) {
 		g.Rules = append(g.Rules, Rule{Record: name, Expr: expr, Labels: labels(window)})
 	}
+	// Interval series are the history every window is computed from. They
+	// are keyed on what they measure, not on the SLO revision, so an edit
+	// that keeps the measurement, such as a new target or name, keeps their
+	// history and coverage. Window series below carry the revision and are
+	// recomputed from the intervals at every evaluation.
+	measured := MeasurementKey(s)
+	intervalLabels := map[string]string{"nines_measurement_key": measured}
+	for k, v := range base {
+		if k != "nines_revision" {
+			intervalLabels[k] = v
+		}
+	}
+	intervals := fmt.Sprintf("nines_tenant=%q,nines_source=%q,nines_slo=%q,nines_resource_uid=%q,nines_measurement_key=%q", tenant, connection, s.ID, ownerUID, measured)
+	addInterval := func(name, expr string) {
+		g.Rules = append(g.Rules, Rule{Record: name, Expr: expr, Labels: intervalLabels})
+	}
 	// Both interval series are present only when both input expressions return
 	// data. Queries must each return one aggregated interval-count series.
 	// Evaluate source counts on the same completed UTC intervals as collection.
@@ -153,8 +170,8 @@ func compile(s model.SLO, tenant, ownerUID string) (Group, error) {
 			totalExpr = fmt.Sprintf("%s and on() (%s)", judged, validInput)
 		}
 	}
-	add("nines:sli_good:interval", goodExpr, 0)
-	add("nines:sli_total:interval", totalExpr, 0)
+	addInterval("nines:sli_good:interval", goodExpr)
+	addInterval("nines:sli_total:interval", totalExpr)
 	add("nines:slo_target:ratio", "vector("+strconv.FormatFloat(s.Target, 'g', -1, 64)+")", 0)
 	windows := []int64{s.WindowSeconds}
 	for _, p := range s.AlertPolicies() {
@@ -166,15 +183,18 @@ func compile(s model.SLO, tenant, ownerUID string) (Group, error) {
 			continue
 		}
 		seen[window] = true
-		good := fmt.Sprintf("sum_over_time(nines:sli_good:interval{%s}[%ds] offset %ds)", selector, window, s.StepSeconds)
-		total := fmt.Sprintf("sum_over_time(nines:sli_total:interval{%s}[%ds] offset %ds)", selector, window, s.StepSeconds)
+		// Aggregations drop the interval key, so window series carry only
+		// the labels added below.
+		good := fmt.Sprintf("sum(sum_over_time(nines:sli_good:interval{%s}[%ds] offset %ds))", intervals, window, s.StepSeconds)
+		total := fmt.Sprintf("sum(sum_over_time(nines:sli_total:interval{%s}[%ds] offset %ds))", intervals, window, s.StepSeconds)
 		valid := fmt.Sprintf(" and (%s > 0) and (%s >= 0) and (%s <= %s)", total, good, good, total)
 		ratio := fmt.Sprintf("(%s / %s)%s", good, total, valid)
 		burn := fmt.Sprintf("((%s - %s) / %s / %s)%s", total, good, total, strconv.FormatFloat(1-s.Target, 'g', -1, 64), valid)
 		add("nines:sli:ratio", ratio, window)
 		add("nines:slo_burn_rate:ratio", burn, window)
-		coverage := fmt.Sprintf("count_over_time(nines:sli_good:interval{%s}[%ds] offset %ds) / %d", selector, window, s.StepSeconds, window/s.StepSeconds)
+		coverage := fmt.Sprintf("sum(count_over_time(nines:sli_good:interval{%s}[%ds] offset %ds)) / %d", intervals, window, s.StepSeconds, window/s.StepSeconds)
 		add("nines:slo_coverage:ratio", coverage, window)
+		add("nines:slo_events:total", total, window)
 		add("nines:slo_budget_remaining:ratio", "1 - ("+burn+")", window)
 	}
 	for _, p := range s.AlertingPolicies() {
@@ -182,7 +202,7 @@ func compile(s model.SLO, tenant, ownerUID string) (Group, error) {
 		expr := fmt.Sprintf("(nines:slo_burn_rate:ratio{%s,window=%q} >= %g) and%s(nines:slo_burn_rate:ratio{%s,window=%q} >= %g) and%s(nines:slo_coverage:ratio{%s,window=%q} >= %g) and%s(nines:slo_coverage:ratio{%s,window=%q} >= %g)", selector, fmt.Sprintf("%ds", p.ShortWindowSeconds), p.BurnRate, join, selector, fmt.Sprintf("%ds", p.LongWindowSeconds), p.BurnRate, join, selector, fmt.Sprintf("%ds", p.ShortWindowSeconds), p.MinCoverage, join, selector, fmt.Sprintf("%ds", p.LongWindowSeconds), p.MinCoverage)
 		if p.MinEvents > 0 {
 			for _, window := range []int64{p.ShortWindowSeconds, p.LongWindowSeconds} {
-				expr += fmt.Sprintf(" and%s(sum_over_time(nines:sli_total:interval{%s}[%ds] offset %ds) >= %g)", join, selector, window, s.StepSeconds, p.MinEvents)
+				expr += fmt.Sprintf(" and%s(nines:slo_events:total{%s,window=%q} >= %g)", join, selector, fmt.Sprintf("%ds", window), p.MinEvents)
 			}
 		}
 		if p.Confidence > 0 {
@@ -190,7 +210,7 @@ func compile(s model.SLO, tenant, ownerUID string) (Group, error) {
 			errorRate := strconv.FormatFloat(p.BurnRate*(1-s.Target), 'g', -1, 64)
 			z := strconv.FormatFloat(model.ZScore(p.Confidence), 'g', -1, 64)
 			for _, window := range []int64{p.ShortWindowSeconds, p.LongWindowSeconds} {
-				expr += fmt.Sprintf(" and%s((nines:slo_burn_rate:ratio{%s,window=%q} * %s) >%s(%s + %s * sqrt(%s * (1 - %s) / sum_over_time(nines:sli_total:interval{%s}[%ds] offset %ds))))", join, selector, fmt.Sprintf("%ds", window), strconv.FormatFloat(1-s.Target, 'g', -1, 64), join, errorRate, z, errorRate, errorRate, selector, window, s.StepSeconds)
+				expr += fmt.Sprintf(" and%s((nines:slo_burn_rate:ratio{%s,window=%q} * %s) >%s(%s + %s * sqrt(%s * (1 - %s) / nines:slo_events:total{%s,window=%q})))", join, selector, fmt.Sprintf("%ds", window), strconv.FormatFloat(1-s.Target, 'g', -1, 64), join, errorRate, z, errorRate, errorRate, selector, fmt.Sprintf("%ds", window))
 			}
 		}
 		alertLabels := labels(0)
@@ -203,7 +223,44 @@ func compile(s model.SLO, tenant, ownerUID string) (Group, error) {
 		alertLabels["nines_revision"] = fmt.Sprint(model.ConfigRevision(s))
 		g.Rules = append(g.Rules, Rule{Alert: "NinesSLOBurnRate", Expr: expr, For: fmt.Sprintf("%ds", p.ForSeconds), Labels: alertLabels, Annotations: map[string]string{"summary": "SLO " + s.ID + " exceeds both burn-rate thresholds", "description": "Tenant " + tenant + ", connection " + connection + ". Requires sufficient coverage and nonzero traffic."}})
 	}
+	if policies := s.AlertingPolicies(); len(policies) > 0 {
+		// Missing data is unknown, never silence: when the shortest alert
+		// window has less than half its intervals, or none at all, say so.
+		// A new or remeasured SLO fills that window long before the alert's
+		// waiting time ends.
+		shortest := policies[0].ShortWindowSeconds
+		for _, p := range policies[1:] {
+			shortest = min(shortest, p.ShortWindowSeconds)
+		}
+		coverage := fmt.Sprintf("nines:slo_coverage:ratio{%s,window=%q}", selector, fmt.Sprintf("%ds", shortest))
+		missing := labels(0)
+		missing["severity"] = "warning"
+		g.Rules = append(g.Rules, Rule{
+			Alert:  "NinesSLOMeasurementMissing",
+			Expr:   fmt.Sprintf("(%s < 0.5) or absent(%s)", coverage, coverage),
+			For:    fmt.Sprintf("%ds", max(int64(900), 3*shortest)),
+			Labels: missing,
+			Annotations: map[string]string{
+				"summary":     "SLO " + s.ID + " is not being measured",
+				"description": "Tenant " + tenant + ", connection " + connection + ". Fewer than half of the last " + fmt.Sprintf("%ds", shortest) + " of intervals were recorded, so burn alerts cannot fire. Check the queries, the scrape target and rule evaluation.",
+			},
+		})
+	}
 	return g, nil
+}
+
+// MeasurementKey identifies what an SLO's interval series measure: its
+// connection, queries, step and interval judging. Edits that keep these,
+// such as a new target, window or name, keep the same interval history.
+func MeasurementKey(s model.SLO) string {
+	b, _ := json.Marshal(struct {
+		Source      string `json:"source"`
+		Good, Total string
+		StepSeconds int64
+		BadInterval any `json:"badInterval,omitempty"`
+	}{ConnectionID(s), s.GoodQuery, s.TotalQuery, s.StepSeconds, s.BadInterval})
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:6])
 }
 func Owned(g Group, tenant, source, slo string) bool {
 	if len(g.Rules) == 0 {

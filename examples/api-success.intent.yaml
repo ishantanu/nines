@@ -28,7 +28,7 @@ spec:
     longWindow: 1h
     burnRate: 14.4
     forSeconds: 120
-    minCoverage: 1
+    minCoverage: 0.8
   # To propose a link to an existing CUJ, specify its current revision and step:
   # journey:
   #   name: checkout

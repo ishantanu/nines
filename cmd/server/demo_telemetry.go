@@ -147,7 +147,7 @@ func (demoTelemetry) Discover(_ context.Context, metric string, labels map[strin
 // demoTypedSLOs shows the SLO types beyond plain event ratios. Each one is
 // collected from demoSource through Nines' normal collection path.
 func demoTypedSLOs() []model.SLO {
-	policies := []model.Policy{{Name: "fast-burn", Severity: "critical", ShortWindowSeconds: 300, LongWindowSeconds: 3600, BurnRate: 14.4, MinCoverage: 1}, {Name: "sustained-burn", Severity: "warning", ShortWindowSeconds: 1800, LongWindowSeconds: 21600, BurnRate: 6, MinCoverage: 1}}
+	policies := []model.Policy{{Name: "fast-burn", Severity: "critical", ShortWindowSeconds: 300, LongWindowSeconds: 3600, BurnRate: 14.4, MinCoverage: v1.DefaultMinCoverage}, {Name: "sustained-burn", Severity: "warning", ShortWindowSeconds: 1800, LongWindowSeconds: 21600, BurnRate: 6, MinCoverage: v1.DefaultMinCoverage}}
 	threshold := func(v float64) *float64 { return &v }
 	slo := func(id, service, name string, target float64, labels map[string]string) model.SLO {
 		return model.SLO{ID: id, Project: "demo", Service: service, Name: name, Target: target, WindowSeconds: 86400, StepSeconds: 60, Source: demoSource, Labels: labels, Policies: policies}

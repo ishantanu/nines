@@ -57,6 +57,7 @@
 - Fix: the mouse wheel did not scroll the Define objective, Define journey and Edit journey dialogs, so on a short window their lower fields and Save button could not be reached. A leftover inner scroller took the wheel; the dialog body now scrolls alone, and other dialogs no longer carry scroll classes of their own.
 - Fix: on a phone, the chart time range picker ran off the bottom of the screen. It now opens as a bottom sheet with the quick ranges in a compact grid, so every range and the Apply button are in view.
 - A browser layout suite checks every page and dialog at desktop and phone sizes for sideways scrolling and for dialogs the wheel cannot scroll to their last control.
+- Fix: generated burn alerts went silent after any SLO edit, because recorded interval series were keyed on the revision and coverage restarted, and after any missed rule evaluation, because the default required every interval. Interval series are now keyed on what they measure (`nines_measurement_key`), so edits that keep the measurement keep their history; `minCoverage` defaults to 0.8; and a `NinesSLOMeasurementMissing` warning fires when an SLO is not being measured. Each window's event count is recorded as `nines:slo_events:total`.
 
 ## v0.1.0-alpha.4
 

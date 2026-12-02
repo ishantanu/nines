@@ -99,6 +99,13 @@ type SLOSpec struct {
 	Policy             *BurnRatePolicy           `json:"policy,omitempty" yaml:"policy,omitempty"`
 }
 
+// DefaultMinCoverage is the share of each alert window that must have
+// measured intervals before a burn alert may fire, when a policy does not
+// say. Requiring every interval would silence paging after any missed
+// rule evaluation; 0.8 tolerates one missed interval in a five-minute
+// window at the usual one-minute step.
+const DefaultMinCoverage = 0.8
+
 type BurnRatePolicy struct {
 	Name               string  `json:"name,omitempty" yaml:"name,omitempty"`
 	Severity           string  `json:"severity,omitempty" yaml:"severity,omitempty"`

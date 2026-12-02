@@ -1,4 +1,5 @@
 import { ReplayLabel } from "@/components/replay-label";
+import { DEFAULT_MIN_COVERAGE } from "@/lib/v1beta1";
 import { NativeSelect } from "@/components/ui/select";
 import { useEffect, useState } from "react";
 import { api, message, percent, type RequestScope, type SLO } from "@/lib/api";
@@ -257,7 +258,8 @@ export function SLOPerformance({
                     color: "var(--chart-short)",
                     dashed: true,
                     get: (p) =>
-                      p.shortCoverage >= (history.policy?.minCoverage ?? 1)
+                      p.shortCoverage >=
+                      (history.policy?.minCoverage ?? DEFAULT_MIN_COVERAGE)
                         ? p.shortBurnRate
                         : null,
                     missing: (p) =>
@@ -269,7 +271,8 @@ export function SLOPerformance({
                     name: `Long ${duration(history.policy.longWindowSeconds)}`,
                     color: "var(--chart-long)",
                     get: (p) =>
-                      p.longCoverage >= (history.policy?.minCoverage ?? 1)
+                      p.longCoverage >=
+                      (history.policy?.minCoverage ?? DEFAULT_MIN_COVERAGE)
                         ? p.longBurnRate
                         : null,
                     missing: (p) =>

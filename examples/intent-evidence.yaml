@@ -35,7 +35,7 @@ plan:
         longWindow: 1h
         burnRate: 14.4
         forSeconds: 120
-        minCoverage: 1
+        minCoverage: 0.8
 expectedRevision: 0
 alternatives:
 - name: stricter-target

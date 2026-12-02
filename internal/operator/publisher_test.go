@@ -326,7 +326,13 @@ func TestPortalPublisherAcceptsSameNameMeasurementEdit(t *testing.T) {
 		t.Fatal(revision, err)
 	}
 	for _, rule := range plan.Group.Rules {
-		if rule.Labels["nines_revision"] != "8" {
+		// Interval history is fenced by the measurement it records; window
+		// series and alerts by the revision.
+		if strings.HasSuffix(rule.Record, ":interval") {
+			if rule.Labels["nines_measurement_key"] != rules.MeasurementKey(s) {
+				t.Fatal("old external evidence selected", rule)
+			}
+		} else if rule.Labels["nines_revision"] != "8" {
 			t.Fatal("old external evidence selected", rule)
 		}
 	}

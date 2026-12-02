@@ -22,7 +22,7 @@ spec:
           longWindow: 1h
           burnRate: 14.4
           forSeconds: 120
-          minCoverage: 1
+          minCoverage: 0.8
           minEvents: 100
         - name: sustained-burn
           severity: warning
@@ -30,7 +30,7 @@ spec:
           longWindow: 6h
           burnRate: 6
           forSeconds: 300
-          minCoverage: 1
+          minCoverage: 0.8
           minEvents: 100
   evaluations:
     - name: outcome-rubric
