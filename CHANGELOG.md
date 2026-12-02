@@ -54,6 +54,9 @@
 - Fix: date-time fields passed read-only, autofocus and form-name settings the underlying control does not take through to the page, which React reported as unknown attributes. A read-only date-time field now shows as disabled.
 - The README shows CI, browser journey, Go and portal coverage, release, documentation and license badges. Coverage and the journey result are published from `main` to the data-only `badges` branch.
 - CI holds suite-wide Go coverage and the portal's line coverage at 80%, and fails a pull request that lowers either. A page tour renders every portal page and several journeys against recorded responses from the synthetic demo, and a route tour requires every GET route of the demo server to answer without a server error.
+- Fix: the mouse wheel did not scroll the Define objective, Define journey and Edit journey dialogs, so on a short window their lower fields and Save button could not be reached. A leftover inner scroller took the wheel; the dialog body now scrolls alone, and other dialogs no longer carry scroll classes of their own.
+- Fix: on a phone, the chart time range picker ran off the bottom of the screen. It now opens as a bottom sheet with the quick ranges in a compact grid, so every range and the Apply button are in view.
+- A browser layout suite checks every page and dialog at desktop and phone sizes for sideways scrolling and for dialogs the wheel cannot scroll to their last control.
 
 ## v0.1.0-alpha.4
 

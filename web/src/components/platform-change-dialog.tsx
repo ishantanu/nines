@@ -92,11 +92,7 @@ export function PlatformChangeDialog({
         if (!open && !busy) onClose();
       }}
     >
-      <DialogContent
-        data-private
-        data-replay-block
-        className="max-h-[90vh] overflow-y-auto"
-      >
+      <DialogContent data-private data-replay-block>
         <DialogHeader>
           <DialogTitle>
             {draft?.action === "policy"

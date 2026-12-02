@@ -157,7 +157,7 @@ export function DataSourceForm({
           if (!open && !busy) setDraft(null);
         }}
       >
-        <DialogContent className="max-h-[90svh] overflow-y-auto">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>
               {connection

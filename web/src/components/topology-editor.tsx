@@ -155,7 +155,7 @@ export function TopologyEditor({
         ref={dialog}
         data-private
         data-replay-block
-        className={`max-h-[90vh] overflow-y-auto ${kind === mapKind ? "sm:max-w-6xl" : "sm:max-w-3xl"}`}
+        className={kind === mapKind ? "sm:max-w-6xl" : "sm:max-w-3xl"}
       >
         <DialogHeader>
           <DialogTitle>{label}</DialogTitle>

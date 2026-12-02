@@ -13,6 +13,11 @@ import {
 } from "@/lib/chart-range";
 import { ReplayLabel } from "@/components/replay-label";
 
+// Below the sm breakpoint the portal lays out for a phone.
+const narrow = () =>
+  typeof window !== "undefined" &&
+  (window.matchMedia?.("(max-width: 639px)").matches ?? false);
+
 export function ChartTimeRange({
   value,
   maxSeconds,
@@ -82,6 +87,9 @@ export function ChartTimeRange({
       </Label>
       <Popover
         isOpen={open}
+        // On a narrow screen the picker is taller than the space below its
+        // button, so it opens as a bottom sheet that fits the screen.
+        presentation={narrow() ? "bottom-sheet" : "popover"}
         onOpenChange={openPicker}
         label="Select chart time range"
         padding={4}
@@ -96,7 +104,9 @@ export function ChartTimeRange({
             </p>
             <div className="mt-4 grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
               <div
-                className="max-h-64 space-y-1 overflow-y-auto pr-1 sm:max-h-80"
+                // A phone shows every quick range at once in a compact grid, so
+                // the sheet fits the screen without a scroller of its own.
+                className="grid grid-cols-3 gap-1 sm:block sm:max-h-80 sm:space-y-1 sm:overflow-y-auto sm:pr-1"
                 aria-label="Quick ranges"
                 aria-describedby={`${id}-limit`}
               >

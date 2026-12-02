@@ -695,7 +695,7 @@ export function TeamAccess({ scope }: { scope: RequestScope }) {
           if (!open && !busy) setDraft(null);
         }}
       >
-        <DialogContent className="max-h-[90svh] overflow-y-auto">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>
               {draft?.version ? "Edit" : "Add"}{" "}

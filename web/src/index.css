@@ -249,11 +249,14 @@
     @apply mt-2 flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:flex-wrap sm:justify-end;
   }
 }
+/* The dialog adapter scrolls its body (components/ui/dialog.tsx). Nothing
+   inside may become a scroll container of its own: one with nothing to
+   scroll swallows the wheel and the dialog never moves. */
 .definition-dialog {
-  @apply h-[min(52rem,calc(100dvh-2rem))] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden;
+  @apply h-[min(52rem,calc(100dvh-2rem))];
 }
 .dialog-body {
-  @apply min-h-0 min-w-0 overflow-y-auto overscroll-contain px-1;
+  @apply min-w-0 px-1;
 }
 .detail-tabs {
   @apply min-w-0 gap-4;

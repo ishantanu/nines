@@ -148,11 +148,7 @@ export function TenantDialog({
         }
       }}
     >
-      <DialogContent
-        data-private
-        data-replay-block
-        className="max-h-[90vh] overflow-y-auto"
-      >
+      <DialogContent data-private data-replay-block>
         <DialogHeader>
           <DialogTitle>{link ? "Tenant created" : titles[action]}</DialogTitle>
           <DialogDescription>

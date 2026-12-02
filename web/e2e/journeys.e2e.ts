@@ -1,57 +1,14 @@
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { admin, api, signIn, signOut, tenant } from "./support";
+
+const reviewer = { user: "reviewer", password: `rv-${Date.now()}-e2e` };
+
+test.describe.configure({ mode: "serial" });
 
 // The user journeys, in order, against the real server: an administrator
 // signs in and adds a reviewer, who sets a password from a setup link; an
 // alert opens a budget burn; one person builds a workflow and another
 // approves it; it runs, and a run waits for a person's approval.
-
-const tenant = "e2e";
-const admin = { user: "admin", password: process.env.NINES_E2E_PASSWORD! };
-const reviewer = { user: "reviewer", password: `rv-${Date.now()}-e2e` };
-
-test.describe.configure({ mode: "serial" });
-
-function api(request: APIRequestContext) {
-  const headers = {
-    Authorization: `Bearer ${process.env.NINES_E2E_TOKEN}`,
-    "X-Nines-Tenant": tenant,
-  };
-  return {
-    apply: (yaml: string, revision = 0) =>
-      request.post("/api/resources/apply", {
-        headers: {
-          ...headers,
-          "Content-Type": "application/yaml",
-          "If-Match": `"${revision}"`,
-        },
-        data: yaml,
-      }),
-    alert: (signals: object[]) =>
-      request.post("/api/burns/alerts", { headers, data: { signals } }),
-    budget: async (slo: string) => {
-      const r = await request.get(`/api/slos/${slo}/budget`, { headers });
-      expect(r.status(), await r.text()).toBe(200);
-      return r.json();
-    },
-  };
-}
-
-async function signIn(page: Page, who: { user: string; password: string }) {
-  await page.goto("/login");
-  await page.getByLabel("Username").fill(who.user);
-  await page.getByLabel("Password", { exact: true }).fill(who.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/tenants\/e2e\//);
-}
-
-async function signOut(page: Page) {
-  await page.context().clearCookies();
-}
 
 test("an alert opens a budget burn that people can link and follow up", async ({
   page,
