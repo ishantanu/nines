@@ -21,7 +21,7 @@ The first beta of the self-hosted SLO and critical user journey platform.
 - **The demo shows every SLO type**, read through Nines' normal collection from an in-process synthetic source.
 - **Experimental [budget burns](budget-burns.md)** (`NINES_FEATURES=burns`) are the error budget side of an incident: critical burn alerts and pages from your incident tool open them, each reports the error budget it spent with unknowns kept unknown and says whether an SLO caught it, and each links to the incident in your tool and its postmortem, with action items that change SLOs and journeys. Burns close themselves after an hour without alerts.
 - **Experimental [workflows and skills as code](workflows-as-code.md)** (`NINES_FEATURES=workflows`): teams build reliability workflows on a drag-and-drop canvas or as YAML, and the agent skills they run. A person other than the author approves each revision before it runs. Workflows start from burns, schedules or budget states, open real reviews, wait for approval, add action items and send signed webhook events. Skills carry their own evals, checked offline in CI and against the model before approval.
-- **Tested in a real browser.** The main user journeys run in Chromium against the real server and database on every change.
+- **Tested in a real browser.** On every pull request that changes code, Chromium runs against the real server and database: journeys for setup links, SLO labels and the experimental budget burns, workflows and skill evaluations, plus layout checks that open every page and dialog at desktop and phone sizes. A page tour and a route tour cover every page and GET route against the synthetic demo.
 - Fixes: tall dialogs scroll; reasons for platform changes are optional; `nines login` explains an API key from the environment that the server rejected; the portal's YAML round trip, journey link dimensions and a demo seeding race.
 
 ## Upgrade notes
@@ -38,6 +38,15 @@ The [upgrade guide](upgrading.md) has the steps for every upgrade and the notes 
 - Experimental incidents are now **budget burns**: turn them on with `NINES_FEATURES=burns` (`incidents` still works), and point alert senders at `/api/burns/alerts` instead of `/api/incidents/alerts`; the other `/api/incidents` routes are now `/api/burns`. Burns can no longer be declared or moved by hand, and postmortems are no longer written in reviews: link the postmortem on the burn. Postmortems saved earlier stay readable on their reviews.
 - Creating tenants in the console needs the identity service and PostgreSQL. Servers without identity keep tenants in configuration only.
 - On Kubernetes, the [Helm chart](deployment/kubernetes.md#install-with-helm) is new and optional; the plain manifests are unchanged apart from their image tags.
+
+## Known limitations
+
+- **Existing SLOs keep `minCoverage: 1`.** Burn alerts for SLOs saved before beta.1 still need every interval measured, so a missed rule evaluation can delay a page; re-apply them without `minCoverage` to adopt the 0.8 default.
+- **One paging path.** Generated `NinesSLOBurnRate` alerts go through your Alertmanager. Nines' own alert webhook (`ALERT_WEBHOOK_URL`) feeds integrations and the ledger, not paging. See [the paging path](deployment/metrics-and-rules.md#which-alerts-page).
+- **Liveness checks the database.** The Helm chart and manifests use `/healthz`, which checks PostgreSQL, for liveness, so a database outage restarts Nines. A process-only liveness check is planned for beta.2.
+- **Helm and GitOps.** Renderers without cluster access, such as Argo CD, cannot keep the chart's generated credentials; set `credentials.existingSecret`.
+- **Single collector.** The chart runs one server replica; high-availability collection is planned before the release candidate.
+- **No native PagerDuty or incident.io intake.** Map their webhooks to the generic `signals` format; native intake is planned.
 
 ## Deprecations
 
