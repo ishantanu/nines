@@ -204,6 +204,13 @@ connections:
   - Unsupported stored options, such as Mimir `source_tenants`, are rejected instead of being silently dropped from comparisons or overwritten.
 - These APIs follow the [Prometheus rules API](https://prometheus.io/docs/prometheus/latest/querying/api/#rules) and [Mimir ruler API](https://grafana.com/docs/mimir/latest/references/http-api/#ruler). Backend responses and capabilities must still be verified for the deployed version.
 
+## Generated alerts, edits and missing data
+
+- **`NinesSLOBurnRate`**, one per policy, fires when both windows burn faster than the policy allows and each window has at least `minCoverage` of its intervals measured (default 0.8, so one missed interval in a five-minute window does not silence a page).
+- **`NinesSLOMeasurementMissing`** (severity `warning`) fires when fewer than half of the intervals in the shortest alert window were recorded, or none at all, for 15 minutes or three of those windows, whichever is longer. While it fires, burn alerts cannot: missing data is unknown, and this alert says so instead of staying silent. Check the queries, the scrape target and rule evaluation.
+- **Editing an SLO.** Interval series (`nines:sli_good:interval`, `nines:sli_total:interval`) are labelled `nines_measurement_key`: what they measure, from the connection, queries, step and interval judging. An edit that keeps those, such as a new target, window, name or policy, keeps the interval history, so coverage stays full and burn alerts keep working across the edit. A changed measurement starts new interval series, and its windows fill from then on.
+- Window series and alerts carry `nines_revision`, the definition they were computed for.
+
 ## Alertmanager boundary
 
 - Nines generates recording rules and severity-based burn-rate alert rules.

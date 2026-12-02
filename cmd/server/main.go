@@ -355,7 +355,7 @@ func seed(ctx context.Context, svc *service.Service) error {
 	}
 	for n, name := range []string{"API availability · demo", "Checkout success · demo", "Background jobs · demo"} {
 		id := []string{"api-availability", "checkout-success", "background-jobs"}[n]
-		c := model.SLO{Labels: demoLabels[n], ID: id, Project: "demo", Service: []string{"gateway", "checkout", "workers"}[n], Name: name, Target: .999, WindowSeconds: 86400, StepSeconds: 60, Policies: []model.Policy{{Name: "fast-burn", Severity: "critical", ShortWindowSeconds: 300, LongWindowSeconds: 3600, BurnRate: 14.4, ForSeconds: 0, MinCoverage: 1}, {Name: "sustained-burn", Severity: "warning", ShortWindowSeconds: 1800, LongWindowSeconds: 21600, BurnRate: 6, ForSeconds: 0, MinCoverage: 1}}}
+		c := model.SLO{Labels: demoLabels[n], ID: id, Project: "demo", Service: []string{"gateway", "checkout", "workers"}[n], Name: name, Target: .999, WindowSeconds: 86400, StepSeconds: 60, Policies: []model.Policy{{Name: "fast-burn", Severity: "critical", ShortWindowSeconds: 300, LongWindowSeconds: 3600, BurnRate: 14.4, ForSeconds: 0, MinCoverage: v1.DefaultMinCoverage}, {Name: "sustained-burn", Severity: "warning", ShortWindowSeconds: 1800, LongWindowSeconds: 21600, BurnRate: 6, ForSeconds: 0, MinCoverage: v1.DefaultMinCoverage}}}
 		if err := svc.Create(ctx, c); err != nil {
 			return err
 		}

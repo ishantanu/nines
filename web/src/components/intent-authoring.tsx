@@ -1,4 +1,5 @@
 import { latencySeconds, latencyDuration } from "@/lib/latency-duration";
+import { DEFAULT_MIN_COVERAGE } from "@/lib/v1beta1";
 import { measureChoices } from "./slo-kind-chooser";
 import type { MeasurementKind } from "@/lib/measurement";
 import { isThresholdKind, measurementWords } from "@/lib/measurement";
@@ -74,7 +75,7 @@ const initial: Draft = {
   long: "1h",
   burn: "",
   pending: "2m",
-  coverage: "1",
+  coverage: String(DEFAULT_MIN_COVERAGE),
   minEvents: "0",
 };
 // The goal compiler supports the counter-ratio and histogram-threshold

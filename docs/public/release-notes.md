@@ -28,6 +28,7 @@ The first beta of the self-hosted SLO and critical user journey platform.
 
 The [upgrade guide](upgrading.md) has the steps for every upgrade and the notes for earlier releases.
 
+- **Burn alerts no longer go silent after an edit or a short gap.** Generated interval series are keyed on what they measure, not on the SLO revision, so editing a target, name or policy keeps alerts working. New definitions default `minCoverage` to 0.8 instead of 1, and a new `NinesSLOMeasurementMissing` warning fires when an SLO is not being measured. SLOs saved earlier keep `minCoverage: 1`; re-apply their YAML without it to adopt the new default. Redeploy rules (automatic deployment does this) so they pick up the new labels; alerts already firing restart their `for` timer once.
 - Back up the complete PostgreSQL database, tenant and authentication files and the managed-connection encryption key before replacing a persistent instance. See [backup, restore and upgrades](deployment/backup-and-restore.md).
   - Migrations are recorded and cannot be undone by starting an older release: rolling back means restoring the backup.
 - **Experimental features are now off by default.** If you use Create from a goal, reliability reviews, workflows, agent evidence, session replay, Sloth and Pyrra migration, observed dependency discovery or budget burns, list them in `NINES_FEATURES` (or set it to `all`). A tenant that uses an experimental telemetry provider (VictoriaMetrics, Datadog, New Relic, Dash0 or Google Cloud) stops startup with the setting to add.

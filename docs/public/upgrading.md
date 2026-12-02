@@ -17,6 +17,7 @@ How to upgrade a Nines installation, and what each release needs from you, newes
 
 From `v0.1.0-alpha.4` or earlier.
 
+- **Burn alerts no longer go silent after an edit or a short gap.** Generated interval series are keyed on what they measure, not on the SLO revision, so editing a target, name or policy keeps alerts working. New definitions default `minCoverage` to 0.8 instead of 1, and a new `NinesSLOMeasurementMissing` warning fires when an SLO is not being measured. SLOs saved earlier keep `minCoverage: 1`; re-apply their YAML without it to adopt the new default. Redeploy rules (automatic deployment does this) so they pick up the new labels; alerts already firing restart their `for` timer once.
 - **Experimental features are off by default.** If you use Create from a goal, reliability reviews, workflows, agent evidence, session replay, Sloth and Pyrra migration, observed dependency discovery or budget burns, list them in `NINES_FEATURES` (or set it to `all`). A tenant on an experimental telemetry provider (VictoriaMetrics, Datadog, New Relic, Dash0 or Google Cloud) stops startup and names the setting to add.
 - **Operator users:** the SLO, journey and binding CRDs serve `nines.dev/v1beta1` only. Apply the transitional CRDs and run the one-time migration Job, as in [upgrade to v1beta1](deployment/operator.md#upgrade-to-v1beta1). `nines operator convert` converts GitOps manifests offline.
 - `nines.dev/v1alpha1` YAML keeps working and is stored unchanged; Nines warns where it is used. Convert with `nines export` at your own pace.

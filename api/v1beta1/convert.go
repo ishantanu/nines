@@ -19,9 +19,9 @@ const (
 // workbook: page when 2% of the budget burns in an hour or 5% in six hours,
 // and open a ticket when 10% burns in three days.
 var standardPolicies = []v1alpha1.BurnRatePolicy{
-	{Name: "fast-burn", Severity: "critical", ShortWindowSeconds: 300, LongWindowSeconds: 3600, BurnRate: 14.4, MinCoverage: 1},
-	{Name: "sustained-burn", Severity: "critical", ShortWindowSeconds: 1800, LongWindowSeconds: 21600, BurnRate: 6, MinCoverage: 1},
-	{Name: "slow-burn", Severity: "warning", ShortWindowSeconds: 21600, LongWindowSeconds: 259200, BurnRate: 1, MinCoverage: 1},
+	{Name: "fast-burn", Severity: "critical", ShortWindowSeconds: 300, LongWindowSeconds: 3600, BurnRate: 14.4, MinCoverage: v1alpha1.DefaultMinCoverage},
+	{Name: "sustained-burn", Severity: "critical", ShortWindowSeconds: 1800, LongWindowSeconds: 21600, BurnRate: 6, MinCoverage: v1alpha1.DefaultMinCoverage},
+	{Name: "slow-burn", Severity: "warning", ShortWindowSeconds: 21600, LongWindowSeconds: 259200, BurnRate: 1, MinCoverage: v1alpha1.DefaultMinCoverage},
 }
 
 // DefaultPolicies returns the standard alerts that fit an SLO, with a note for
@@ -152,7 +152,7 @@ func (s ServiceLevelObjective) ToHub() (v1alpha1.ServiceLevelObjective, []string
 		notes = append(notes, left...)
 	} else {
 		for i, p := range *in.Policies {
-			hp := v1alpha1.BurnRatePolicy{Name: p.Name, Severity: p.Severity, BurnRate: p.BurnRate, MinCoverage: 1, MinEvents: p.MinEvents, Confidence: p.Confidence}
+			hp := v1alpha1.BurnRatePolicy{Name: p.Name, Severity: p.Severity, BurnRate: p.BurnRate, MinCoverage: v1alpha1.DefaultMinCoverage, MinEvents: p.MinEvents, Confidence: p.Confidence}
 			if hp.ShortWindowSeconds, err = p.ShortWindow.WholeSeconds(fmt.Sprintf("policies[%d].shortWindow", i)); err != nil {
 				return v1alpha1.ServiceLevelObjective{}, nil, err
 			}
@@ -232,7 +232,7 @@ func FromHub(h v1alpha1.ServiceLevelObjective) ServiceLevelObjective {
 		if p.ForSeconds > 0 {
 			bp.For = dur(p.ForSeconds)
 		}
-		if p.MinCoverage != 1 {
+		if p.MinCoverage != v1alpha1.DefaultMinCoverage {
 			c := p.MinCoverage
 			bp.MinCoverage = &c
 		}

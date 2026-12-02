@@ -17,7 +17,7 @@ func TestSeverityRulesUseDistinctLabelsAndSharedWindows(t *testing.T) {
 	alerts := map[string]string{}
 	recordings := map[string]bool{}
 	for _, r := range g.Rules {
-		if r.Alert != "" {
+		if r.Alert == "NinesSLOBurnRate" {
 			alerts[r.Labels["nines_policy"]] = r.Labels["severity"]
 		} else {
 			key := r.Record + "/" + r.Labels["window"]

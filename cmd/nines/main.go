@@ -217,7 +217,7 @@ func coreCommand(action, kind string, o *options) *cobra.Command {
 					return usage("single-policy override flags cannot edit named policies; edit the YAML policies instead")
 				}
 				if visited[key] && d.Spec.Policy == nil {
-					d.Spec.Policy = &model.Policy{ShortWindowSeconds: min(300, d.Spec.WindowSeconds), LongWindowSeconds: min(3600, d.Spec.WindowSeconds), BurnRate: 14.4, MinCoverage: 1}
+					d.Spec.Policy = &model.Policy{ShortWindowSeconds: min(300, d.Spec.WindowSeconds), LongWindowSeconds: min(3600, d.Spec.WindowSeconds), BurnRate: 14.4, MinCoverage: v1.DefaultMinCoverage}
 				}
 			}
 			if p := d.Spec.Policy; p != nil {

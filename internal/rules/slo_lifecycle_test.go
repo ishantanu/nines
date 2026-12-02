@@ -50,7 +50,7 @@ func TestMinEventsRuleGuardsBothWindowsWithScopedCounts(t *testing.T) {
 		}
 		alerts := 0
 		for _, rule := range group.Rules {
-			if rule.Alert == "" {
+			if rule.Alert != "NinesSLOBurnRate" {
 				continue
 			}
 			alerts++
@@ -58,7 +58,7 @@ func TestMinEventsRuleGuardsBothWindowsWithScopedCounts(t *testing.T) {
 				t.Fatal("both count guards required", rule.Expr)
 			}
 			if !providerWindow {
-				for _, window := range []string{"[300s] offset 60s", "[3600s] offset 60s"} {
+				for _, window := range []string{`nines:slo_events:total{nines_tenant="tenant",nines_source="production",nines_slo="availability",nines_resource_uid="owner-uid",nines_revision="1",window="300s"}`, `window="3600s"} >= 100`} {
 					if !strings.Contains(rule.Expr, window) {
 						t.Fatal("wrong count window", rule.Expr)
 					}

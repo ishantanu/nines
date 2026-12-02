@@ -1,4 +1,5 @@
 import { FormField } from "@/components/ui/form-layout";
+import { DEFAULT_MIN_COVERAGE } from "@/lib/v1beta1";
 import { NativeSelect } from "@/components/ui/select";
 import type { BurnRatePolicy } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -110,7 +111,7 @@ export function PolicyEditor({
               longWindowSeconds: 3600,
               burnRate: 6,
               forSeconds: 120,
-              minCoverage: 1,
+              minCoverage: DEFAULT_MIN_COVERAGE,
             },
           ]);
         }}

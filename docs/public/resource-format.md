@@ -38,7 +38,7 @@ This SLO has a 28-day rolling window, one-minute steps, a 15-second scrape inter
 | `spec.step` | `1m` | Must divide the window. |
 | `spec.connection` | `primary` | A tenant-configured connection name, never a URL or credential. |
 | `measurement.scrapeInterval` | `15s` | Set it to your scrape cadence. |
-| `policies[].minCoverage` | `1` | Both windows fully covered. |
+| `policies[].minCoverage` | `0.8` | At least 80% of each window measured, so one missed interval does not silence a page. |
 | `spec.policies` | Standard alerts, below | `policies: []` turns alerting off. |
 
 When `policies` is omitted, Nines uses the multiwindow, multi-burn-rate alerts from the [SRE workbook](https://sre.google/workbook/alerting-on-slos/):

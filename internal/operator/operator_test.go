@@ -571,6 +571,15 @@ func TestMeasurementEditsUseNewRuleRevisionAndAlertIdentity(t *testing.T) {
 		t.Fatal("missing burn alert")
 	}
 	before := CanonicalDigest(rule.Spec)
+	intervalKey := func(f rules.File) string {
+		for _, generated := range f.Groups[0].Rules {
+			if strings.HasSuffix(generated.Record, ":interval") {
+				return generated.Labels["nines_measurement_key"]
+			}
+		}
+		return ""
+	}
+	oldKey := intervalKey(file)
 	spec.Queries.Good = "sum(increase(other_requests_total[1m]))"
 	r.Spec, _ = json.Marshal(spec)
 	r.Metadata.Generation = 3
@@ -587,8 +596,13 @@ func TestMeasurementEditsUseNewRuleRevisionAndAlertIdentity(t *testing.T) {
 	if e := json.Unmarshal(updated.Spec, &file); e != nil {
 		t.Fatal(e)
 	}
+	// A changed measurement starts new interval history; windows and alerts
+	// follow the new revision.
+	if key := intervalKey(file); key == "" || key == oldKey {
+		t.Fatal("old interval history reused", key)
+	}
 	for _, generated := range file.Groups[0].Rules {
-		if generated.Labels["nines_revision"] != "3" {
+		if !strings.HasSuffix(generated.Record, ":interval") && generated.Labels["nines_revision"] != "3" {
 			t.Fatal("old history reused", generated.Labels)
 		}
 	}

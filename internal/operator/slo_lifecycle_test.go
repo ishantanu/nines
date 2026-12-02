@@ -36,7 +36,7 @@ func TestOperatorLifecycleRoundTripAndRulePromotion(t *testing.T) {
 		alerts := 0
 		for _, group := range file.Groups {
 			for _, rule := range group.Rules {
-				if rule.Alert != "" {
+				if rule.Alert == "NinesSLOBurnRate" {
 					alerts++
 				}
 			}

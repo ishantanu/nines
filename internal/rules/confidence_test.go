@@ -24,7 +24,7 @@ func TestConfidenceAddsTheSameThresholdToBothRulePaths(t *testing.T) {
 		}
 		alerts := 0
 		for _, rule := range group.Rules {
-			if rule.Alert == "" {
+			if rule.Alert != "NinesSLOBurnRate" {
 				continue
 			}
 			alerts++

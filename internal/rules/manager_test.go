@@ -119,7 +119,9 @@ func TestGeneratedRulesDurationsAndNoTrafficGuards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(g.Rules) != 17 {
+	// Per window: ratio, burn, coverage, events and remaining budget; plus
+	// intervals, target, the burn alert and the measurement-missing alert.
+	if len(g.Rules) != 21 {
 		t.Fatal("unexpected recording/alert count", len(g.Rules))
 	}
 	for _, r := range g.Rules {
@@ -127,8 +129,8 @@ func TestGeneratedRulesDurationsAndNoTrafficGuards(t *testing.T) {
 			t.Fatal(r)
 		}
 	}
-	last := g.Rules[len(g.Rules)-1]
-	if last.Alert == "" || last.For != "120s" || !strings.Contains(last.Expr, ">= 14.4") || !strings.Contains(last.Expr, "window=\"300s\"") {
+	last := g.Rules[len(g.Rules)-2]
+	if last.Alert != "NinesSLOBurnRate" || last.For != "120s" || !strings.Contains(last.Expr, ">= 14.4") || !strings.Contains(last.Expr, "window=\"300s\"") {
 		t.Fatal(last)
 	}
 	for _, text := range []string{"28d", "1h30m", "0s", "1w2d"} {
