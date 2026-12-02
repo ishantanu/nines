@@ -211,6 +211,54 @@ connections:
 - **Editing an SLO.** Interval series (`nines:sli_good:interval`, `nines:sli_total:interval`) are labelled `nines_measurement_key`: what they measure, from the connection, queries, step and interval judging. An edit that keeps those, such as a new target, window, name or policy, keeps the interval history, so coverage stays full and burn alerts keep working across the edit. A changed measurement starts new interval series, and its windows fill from then on.
 - Window series and alerts carry `nines_revision`, the definition they were computed for.
 
+## Which alerts page
+
+Nines has two alert paths. Page from one of them, Alertmanager:
+
+| Path | Evaluated by | Use it for |
+| --- | --- | --- |
+| Generated rules (`NinesSLOBurnRate`, `NinesSLOMeasurementMissing`) | Your Prometheus or Mimir ruler, through Alertmanager | **Paging and tickets.** It keeps working while Nines is down. |
+| Nines' alert webhook (`ALERT_WEBHOOK_URL`, or a tenant's `alertWebhookEnv`) | The Nines server | Integrations, audit trails and the budget burn ledger. Not paging. |
+
+- Both critical policies, fast-burn and sustained-burn, fire during a sharp outage. Inhibit the slower one while the faster fires, so one outage pages once:
+
+  ```yaml
+  # alertmanager.yml
+  route:
+    receiver: tickets
+    routes:
+      - matchers: [alertname="NinesSLOBurnRate", severity="critical"]
+        receiver: pager
+        group_by: [nines_tenant, nines_slo]
+  inhibit_rules:
+    # One page per SLO: fast-burn covers sustained-burn while both fire.
+    - source_matchers: [alertname="NinesSLOBurnRate", nines_policy="fast-burn"]
+      target_matchers: [alertname="NinesSLOBurnRate", nines_policy="sustained-burn"]
+      equal: [nines_tenant, nines_source, nines_slo]
+    # A burn alert that fires already says more than a measurement warning.
+    - source_matchers: [alertname="NinesSLOBurnRate"]
+      target_matchers: [alertname="NinesSLOMeasurementMissing"]
+      equal: [nines_tenant, nines_source, nines_slo]
+  ```
+
+- The webhook delivers each alert transition at least once as an HTTP `POST` with `Content-Type: application/json`, `X-Nines-Tenant` and an `Idempotency-Key` that stays the same across retries; deduplicate on it. Failed deliveries retry with exponential backoff. The body is the transition:
+
+  ```json
+  {
+    "id": "f2b9…",
+    "sloId": "checkout-success",
+    "kind": "firing",
+    "time": "2026-12-02T10:41:00Z",
+    "policy": "fast-burn",
+    "severity": "critical",
+    "configRevision": 3,
+    "shortBurn": 18.2,
+    "longBurn": 15.1
+  }
+  ```
+
+  `kind` is `firing` or `resolved`; a resolution caused by editing the SLO says `"reason": "configuration_changed"`.
+
 ## Alertmanager boundary
 
 - Nines generates recording rules and severity-based burn-rate alert rules.
