@@ -50,6 +50,10 @@
 - Release drafts link to the documentation site instead of relative paths, the container quick starts name the **Set API token** step, and the release notes and SLO practices status match what shipped in alpha.4.
 - **Signed release archives.** Each archive, its SPDX SBOM and `SHA256SUMS` carry a keyless Cosign signature bundle (`.sigstore.json`) and GitHub build provenance; the [release notes](docs/public/release-notes.md) show how to verify them. Binaries are still not notarized.
 - A [support policy](docs/public/compatibility.md#supported-releases) states which releases receive bug and security fixes, and a new [upgrade guide](docs/public/upgrading.md) collects the steps and each release's upgrade notes in one place.
+- Fix: **Add label** in the SLO form's optional settings did nothing, because an empty new row was dropped as soon as it appeared. It now stays until filled in, and a browser journey covers it.
+- Fix: date-time fields passed read-only, autofocus and form-name settings the underlying control does not take through to the page, which React reported as unknown attributes. A read-only date-time field now shows as disabled.
+- The README shows CI, browser journey, Go and portal coverage, release, documentation and license badges. Coverage and the journey result are published from `main` to the data-only `badges` branch.
+- CI holds suite-wide Go coverage and the portal's line coverage at 80%, and fails a pull request that lowers either. A page tour renders every portal page and several journeys against recorded responses from the synthetic demo, and a route tour requires every GET route of the demo server to answer without a server error.
 
 ## v0.1.0-alpha.4
 

@@ -49,6 +49,12 @@ make test-upgrade     # upgrades databases created by each published release; ne
 make release-check
 ```
 
+### Coverage
+
+CI measures suite-wide Go statement coverage (`-coverpkg=./...`: a line counts when any test runs it, so the HTTP and integration tests count for the code they exercise) of product code, leaving out the test harnesses under `integration/`, `examples/`, `internal/testauth` and `internal/testtelemetry`, with the PostgreSQL tests included. It measures the portal's line coverage with `npm run test:coverage --prefix web`. Both are held at 80%: CI fails when either falls below its floor in `scripts/ci/coverage.json`. Add tests with the change that needs them.
+
+The portal's page tour (`web/src/app-tour.test.tsx`) renders every page and several journeys against recorded responses from the synthetic demo server, in `web/src/test-support/demo-api.json`. After an API change, refresh the recording as the test's header describes. `cmd/server`'s route tour starts the demo server and requires every GET route to answer without a server error. After each run on `main`, CI publishes the README's coverage and browser journey badges to the data-only `badges` branch.
+
 ### Browser journeys
 
 `web/e2e` drives Chromium through the main user journeys against the real server, built from your tree, with a PostgreSQL database the harness (`integration/e2e`) creates from `TEST_DATABASE_URL` and drops afterwards. Credentials are generated per run. A change to something people do in the portal, such as signing in, managing users, budget burns or workflows, updates or adds a journey and passes `make test-e2e`; unit tests that render one component cannot see the page around it. CI runs the journeys in the official Playwright image, which carries Chromium and its system libraries, and uploads the HTML report of every run as the `browser-journeys-report` artifact, kept for seven days, with traces and screenshots of any failed journey. Unzip it and run `npx --prefix web playwright show-report <folder>` to browse it. When you upgrade `@playwright/test`, update that image's tag and digest in `.github/workflows/ci.yml` too.

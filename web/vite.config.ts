@@ -19,7 +19,16 @@ export default defineConfig(({ mode, command }) => {
             ]),
           )
         : {},
-    test: { setupFiles: ["./src/test-support/setup.ts"] },
+    test: {
+      setupFiles: ["./src/test-support/setup.ts"],
+      // Every portal source file counts, tested or not; npm run test:coverage.
+      coverage: {
+        provider: "v8",
+        include: ["src/**/*.{ts,tsx}"],
+        exclude: ["src/**/*.test.{ts,tsx}", "src/test-support/**"],
+        reporter: ["text-summary", "json-summary"],
+      },
+    },
     plugins: [
       react(),
       tailwindcss(),

@@ -116,3 +116,17 @@ test("guide navigation stays stable while illustrations advance", async () => {
   expect(host.querySelectorAll('[role="option"]')).toHaveLength(3);
   expect(host.textContent).not.toContain("⌘K");
 });
+
+test("every illustration phase renders, tick by tick, without errors", async () => {
+  vi.useFakeTimers();
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  await act(async () => root.render(<NinesFeatures />));
+  const seen = new Set<string>();
+  for (let tick = 0; tick < 60; tick++) {
+    await act(async () => vi.advanceTimersByTime(250));
+    seen.add(host.textContent ?? "");
+  }
+  // The illustrations change as they play, and nothing fails while they do.
+  expect(seen.size).toBeGreaterThan(5);
+  expect(errors).not.toHaveBeenCalled();
+});

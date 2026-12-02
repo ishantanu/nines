@@ -82,10 +82,10 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Frontend tests and embedded build
+      - name: Frontend tests with coverage and embedded build
         run: |
           npm ci --prefix web --no-audit --no-fund
-          npm test --prefix web
+          npm run test:coverage --prefix web -- --coverage.reportsDirectory="$RUNNER_TEMP/coverage/portal"
           npm run build --prefix web
           git diff --exit-code -- internal/httpapi/web
       - name: Start disposable PostgreSQL with a generated password
@@ -109,8 +109,22 @@ jobs:
       - name: Dependency integrity, race tests and disposable PostgreSQL
         run: |
           go mod verify
-          make test-integration
+          mkdir -p "$RUNNER_TEMP/coverage"
+          make test-integration COVERPROFILE="$RUNNER_TEMP/coverage/go.out"
           make check build release-check
+      - name: Hold coverage to its floors
+        shell: bash
+        run: |
+          python3 scripts/ci/badges.py --go "$RUNNER_TEMP/coverage/go.out" \
+            --portal "$RUNNER_TEMP/coverage/portal/coverage-summary.json" \
+            --out "$RUNNER_TEMP/badges" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: |
+            ${{ runner.temp }}/coverage/go.out
+            ${{ runner.temp }}/coverage/portal/coverage-summary.json
+          retention-days: 7
       - name: Native demo and public source export
         run: |
           python3 scripts/release/smoke.py --binary bin/nines-server
@@ -408,6 +422,41 @@ jobs:
           fi
           ./playground up "${launcher_flags[@]}"
 
+  badges:
+    name: Publish badges
+    # main only: coverage and browser journey badges in the README read the
+    # endpoint files this job force-pushes to the data-only `badges` branch.
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test.result == 'success'
+    needs: [test, e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage
+          path: ${{ runner.temp }}/coverage
+      - name: Write the badges
+        env:
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          python3 scripts/ci/badges.py --go "$RUNNER_TEMP/coverage/go.out" \
+            --portal "$RUNNER_TEMP/coverage/portal/coverage-summary.json" \
+            --e2e "$E2E" --out "$RUNNER_TEMP/badges"
+      - name: Replace the badges branch with one commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}/badges
+        run: |
+          git init -q -b badges
+          git add .
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Badges for ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
   ci:
     name: CI
     if: always()

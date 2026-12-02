@@ -5,6 +5,14 @@
 
 # Nines
 
+[![CI](https://github.com/ishantanu/nines/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ishantanu/nines/actions/workflows/ci.yml?query=branch%3Amain)
+[![Browser journeys](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fishantanu%2Fnines%2Fbadges%2Fe2e.json)](https://github.com/ishantanu/nines/actions/workflows/ci.yml?query=branch%3Amain)
+[![Go coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fishantanu%2Fnines%2Fbadges%2Fgo-coverage.json)](CONTRIBUTING.md#coverage)
+[![Portal coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fishantanu%2Fnines%2Fbadges%2Fportal-coverage.json)](CONTRIBUTING.md#coverage)
+[![Release](https://img.shields.io/github/v/release/ishantanu/nines?include_prereleases&sort=semver&label=release)](https://github.com/ishantanu/nines/releases)
+[![Documentation](https://img.shields.io/badge/docs-ishantanu.github.io%2Fnines-blue)](https://ishantanu.github.io/nines/docs/)
+[![License](https://img.shields.io/github/license/ishantanu/nines)](LICENSE)
+
 Service level objectives and critical user journeys as versioned YAML, with a portal, CLI, Go client, Kubernetes operator and optional agent workflows.
 
 - **Measure reliability:** connect Prometheus or Mimir (or try experimental [Datadog, New Relic, VictoriaMetrics, Dash0 and Google Cloud collection](docs/public/provider-adapters.md)) and inspect SLI attainment, coverage, error budgets and burn alerts.
@@ -17,7 +25,7 @@ Service level objectives and critical user journeys as versioned YAML, with a po
 - **Work with agents:** use provider-configurable models, deterministic CLI skills and tenant-scoped MCP tools over stdio or opt-in [remote OAuth HTTP](docs/public/remote-mcp.md).
 - **Run it yourself:** use native binaries for Linux, macOS and Windows, [signed container images](docs/public/deployment/container-images.md), Docker Compose, or Kubernetes with a [Helm chart](docs/public/deployment/kubernetes.md#install-with-helm).
 
-**Beta, under active development.** The stable core is covered by the [compatibility and deprecation policy](docs/public/compatibility.md), which states what you can rely on across releases. Resources use `nines.dev/v1beta1` YAML; `nines.dev/v1alpha1` is still accepted. Experimental features, such as incidents, model-assisted workflows and session replay, are off unless the server turns them on; production-scale readiness has not been established.
+**Beta, under active development.** The stable core is covered by the [compatibility and deprecation policy](docs/public/compatibility.md), which states what you can rely on across releases. Resources use `nines.dev/v1beta1` YAML; `nines.dev/v1alpha1` is still accepted. Experimental features, such as budget burns, workflows and session replay, are off unless the server turns them on; production-scale readiness has not been established.
 
 <a href="docs/public/brand/nines-overview.jpg">
   <img src="docs/public/brand/nines-overview.jpg" alt="Nines overview with synthetic SLO attainment, error budgets and linked critical user journeys" width="760">

@@ -80,3 +80,79 @@ test("visual editor passes automated WCAG semantic checks with keyboard alternat
     })),
   ).toEqual([]);
 });
+
+test("services are added, renamed, linked to SLOs and removed with their dependencies", async () => {
+  const { typeInto } = await import("@/test-support/fields");
+  await act(async () => root.render(<Editor />));
+  const before = latest.spec.services.length;
+  const add = [...host.querySelectorAll("button")].find(
+    (b) => b.textContent?.trim() === "Add service",
+  )!;
+  await act(async () => add.click());
+  const added = latest.spec.services.at(-1)!;
+  expect(latest.spec.services).toHaveLength(before + 1);
+  expect(host.textContent).toContain(`Added ${added.name}.`);
+
+  const field = (suffix: string) =>
+    [...host.querySelectorAll<HTMLInputElement>("input, textarea")].find((n) =>
+      n.id.endsWith(suffix),
+    )!;
+  await typeInto(field("-display"), "Payments API");
+  expect(latest.spec.services.at(-1)!.displayName).toBe("Payments API");
+  await typeInto(field("-slos"), "payments-availability, payments-latency");
+  expect(latest.spec.services.at(-1)!.sloRefs).toEqual([
+    "payments-availability",
+    "payments-latency",
+  ]);
+
+  // A dependency on the new service, made critical, then removed with it.
+  const [caller, callee] = [
+    ...host.querySelectorAll<HTMLElement>('button[role="combobox"]'),
+  ];
+  await chooseOption(caller, "API (api)");
+  await chooseOption(callee, `Payments API (${added.name})`);
+  await act(async () =>
+    host
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
+  );
+  const edge = host.querySelector<HTMLInputElement>(
+    '[aria-label="Draft dependencies"] input[type="checkbox"]',
+  )!;
+  await act(async () => edge.click());
+  expect(
+    latest.spec.dependencies.find((d) => d.callee === added.name)?.critical,
+  ).toBe(true);
+  const remove = [...host.querySelectorAll("button")].find(
+    (b) => b.textContent?.trim() === "Remove service",
+  )!;
+  await act(async () => remove.click());
+  expect(latest.spec.services.some((n) => n.name === added.name)).toBe(false);
+  expect(latest.spec.dependencies.some((d) => d.callee === added.name)).toBe(
+    false,
+  );
+});
+
+test("removing one dependency keeps the services", async () => {
+  await act(async () => root.render(<Editor />));
+  const [caller, callee] = [
+    ...host.querySelectorAll<HTMLElement>('button[role="combobox"]'),
+  ];
+  await chooseOption(caller, "API (api)");
+  await chooseOption(callee, "Database (database)");
+  await act(async () =>
+    host
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
+  );
+  const services = latest.spec.services.length;
+  await act(async () =>
+    host
+      .querySelector<HTMLButtonElement>(
+        '[aria-label="Remove dependency api to database"]',
+      )!
+      .click(),
+  );
+  expect(latest.spec.dependencies).toEqual([]);
+  expect(latest.spec.services).toHaveLength(services);
+});
