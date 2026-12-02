@@ -79,7 +79,11 @@ func TestConfigRefusesAFileOthersCanRead(t *testing.T) {
 		t.Skip("Windows has no Unix permission bits")
 	}
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	if err := os.WriteFile(path, []byte("contexts: {}\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("contexts: {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Set the mode explicitly: a umask such as 077 would narrow WriteFile's.
+	if err := os.Chmod(path, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runConfig(t, path, "config", "get-contexts"); err == nil {
