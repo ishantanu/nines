@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -208,6 +209,7 @@ func operatorSeverity(t *testing.T, kind string) {
 		LastEvaluation time.Time         `json:"lastEvaluation"`
 		Duration       float64           `json:"duration"`
 		Labels         map[string]string `json:"labels"`
+		Query          string            `json:"query"`
 		Alerts         []struct {
 			ActiveAt time.Time `json:"activeAt"`
 		} `json:"alerts"`
@@ -241,7 +243,8 @@ func operatorSeverity(t *testing.T, kind string) {
 				if policy == "" {
 					continue
 				}
-				if r.Labels["nines_revision"] != strconv.FormatInt(revision, 10) || r.Labels["severity"] != policy || r.Labels["nines_resource_uid"] != parent.Metadata.UID {
+				// Alerts evaluate the current revision without carrying it.
+				if r.Labels["nines_revision"] != "" || !strings.Contains(r.Query, `nines_revision="`+strconv.FormatInt(revision, 10)+`"`) || r.Labels["severity"] != policy || r.Labels["nines_resource_uid"] != parent.Metadata.UID {
 					t.Fatal("runtime rule lost revision, severity or owner UID", r.Labels)
 				}
 				out[policy] = r

@@ -35,6 +35,7 @@ The first beta. The stable core is now covered by the [compatibility and depreca
 ### Alerting
 
 - **Burn alerts keep working across edits and short gaps.** Generated burn alerts used to go silent after any SLO edit, because recorded interval series were keyed on the revision and coverage restarted, and after any missed rule evaluation, because the default required every interval. Interval series are now keyed on what they measure (`nines_measurement_key`), so edits that keep the measurement keep their history; `minCoverage` defaults to 0.8; and a `NinesSLOMeasurementMissing` warning fires when an SLO is not being measured. Each window's event count is recorded as `nines:slo_events:total`.
+- **Alerts route and keep their identity.** Generated alerts carry `service` and, when the error budget policy names one, `owner`, with a `runbook_url` annotation from the policy. They evaluate the current revision without carrying it as a label, so an edit no longer changes an alert's identity in Alertmanager or restarts its `for` timer.
 - **`nines budget --check` tells a refusal from missing evidence.** Exit code 7 still means the error-budget policy does not permit proceeding; exit code 8 now means the evidence is insufficient to decide, as during a new SLO's first window. `--allow-insufficient-evidence` lets those cases pass with a warning while a team adopts the gate. `nines capabilities` lists both codes, and `--agent` errors name them (`budget_policy`, `budget_evidence_insufficient`).
 
 ### Experimental
@@ -66,6 +67,7 @@ The first beta. The stable core is now covered by the [compatibility and depreca
 - A [support policy](docs/public/compatibility.md#supported-releases) states which releases receive bug and security fixes, and a new [upgrade guide](docs/public/upgrading.md) collects the steps and each release's upgrade notes in one place.
 - **Signed release archives.** Each archive, its SPDX SBOM and `SHA256SUMS` carry a keyless Cosign signature bundle (`.sigstore.json`) and GitHub build provenance; the [release notes](docs/public/release-notes.md) show how to verify them. Binaries are still not notarized.
 - Release drafts link to the documentation site instead of relative paths, the container quick starts name the **Set API token** step, and the release notes and SLO practices status match what shipped in alpha.4.
+- **Liveness no longer depends on the database.** A new `/livez` checks only the process; the Helm chart and Kubernetes manifests use it for liveness and startup, and `/healthz` (which checks the databases) for readiness, so a PostgreSQL outage takes Nines out of service instead of restarting it repeatedly.
 
 ### Portal
 

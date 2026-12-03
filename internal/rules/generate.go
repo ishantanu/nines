@@ -220,8 +220,7 @@ func compile(s model.SLO, tenant, ownerUID string) (Group, error) {
 		if p.Severity != "" {
 			alertLabels["severity"] = p.Severity
 		}
-		alertLabels["nines_revision"] = fmt.Sprint(model.ConfigRevision(s))
-		g.Rules = append(g.Rules, Rule{Alert: "NinesSLOBurnRate", Expr: expr, For: fmt.Sprintf("%ds", p.ForSeconds), Labels: alertLabels, Annotations: map[string]string{"summary": "SLO " + s.ID + " exceeds both burn-rate thresholds", "description": "Tenant " + tenant + ", connection " + connection + ". Requires sufficient coverage and nonzero traffic."}})
+		g.Rules = append(g.Rules, Rule{Alert: "NinesSLOBurnRate", Expr: alertExpr(expr), For: fmt.Sprintf("%ds", p.ForSeconds), Labels: routed(alertLabels, s), Annotations: annotated(s, map[string]string{"summary": "SLO " + s.ID + " exceeds both burn-rate thresholds", "description": "Tenant " + tenant + ", connection " + connection + ". Requires sufficient coverage and nonzero traffic."})})
 	}
 	if policies := s.AlertingPolicies(); len(policies) > 0 {
 		// Missing data is unknown, never silence: when the shortest alert
@@ -237,16 +236,44 @@ func compile(s model.SLO, tenant, ownerUID string) (Group, error) {
 		missing["severity"] = "warning"
 		g.Rules = append(g.Rules, Rule{
 			Alert:  "NinesSLOMeasurementMissing",
-			Expr:   fmt.Sprintf("(%s < 0.5) or absent(%s)", coverage, coverage),
+			Expr:   alertExpr(fmt.Sprintf("(%s < 0.5) or absent(%s)", coverage, coverage)),
 			For:    fmt.Sprintf("%ds", max(int64(900), 3*shortest)),
-			Labels: missing,
-			Annotations: map[string]string{
+			Labels: routed(missing, s),
+			Annotations: annotated(s, map[string]string{
 				"summary":     "SLO " + s.ID + " is not being measured",
 				"description": "Tenant " + tenant + ", connection " + connection + ". Fewer than half of the last " + fmt.Sprintf("%ds", shortest) + " of intervals were recorded, so burn alerts cannot fire. Check the queries, the scrape target and rule evaluation.",
-			},
+			}),
 		})
 	}
 	return g, nil
+}
+
+// alertExpr drops the revision and window from what an alert fires with, so
+// an alert keeps one identity in Alertmanager across SLO edits and its
+// pending or firing state carries over.
+func alertExpr(expr string) string {
+	return "max without (nines_revision, window) (" + expr + ")"
+}
+
+// routed adds the labels Alertmanager routes on: the SLO's service and, when
+// its error budget policy names one, the owner.
+func routed(l map[string]string, s model.SLO) map[string]string {
+	delete(l, "nines_revision")
+	if s.Service != "" {
+		l["service"] = s.Service
+	}
+	if p := s.ErrorBudgetPolicy; p != nil && p.Owner != "" {
+		l["owner"] = p.Owner
+	}
+	return l
+}
+
+// annotated links the runbook the error budget policy names.
+func annotated(s model.SLO, a map[string]string) map[string]string {
+	if p := s.ErrorBudgetPolicy; p != nil && p.RunbookURL != "" {
+		a["runbook_url"] = p.RunbookURL
+	}
+	return a
 }
 
 // MeasurementKey identifies what an SLO's interval series measure: its
