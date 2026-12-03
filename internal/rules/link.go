@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"maps"
 	"net"
 	"net/url"
 	"strings"
@@ -52,9 +53,9 @@ func Linked(group Group, link string) Group {
 	rules := make([]Rule, len(group.Rules))
 	for n, rule := range group.Rules {
 		if rule.Alert != "" {
-			annotations := make(map[string]string, len(rule.Annotations)+1)
-			for key, value := range rule.Annotations {
-				annotations[key] = value
+			annotations := maps.Clone(rule.Annotations)
+			if annotations == nil {
+				annotations = map[string]string{}
 			}
 			annotations[SLOLinkAnnotation] = link
 			rule.Annotations = annotations
