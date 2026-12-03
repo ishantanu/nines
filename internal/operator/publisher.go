@@ -19,10 +19,12 @@ import (
 // Publisher connects reviewed server rule applies to namespace-scoped SLO CRs.
 // Cluster routes and credentials come from the server, never a portal request.
 type Publisher struct {
-	Store   store.Store
-	Tenant  string
-	APIFor  func(string) (*API, error) // Tests may supply only their disposable API.
-	clients sync.Map
+	Store  store.Store
+	Tenant string
+	// PublicURL, when set, links published SLOs' alerts to their portal page.
+	PublicURL string
+	APIFor    func(string) (*API, error) // Tests may supply only their disposable API.
+	clients   sync.Map
 }
 
 func (p *Publisher) client(target rules.Target) (*API, error) {
@@ -60,6 +62,9 @@ func (p *Publisher) desired(s model.SLO, target rules.Target) (k.Resource, error
 	resource.Metadata.Annotations[k.PortalPublisher] = target.Publisher
 	resource.Metadata.Annotations[k.PortalTenant] = p.Tenant
 	resource.Metadata.Annotations[k.PortalRevision] = strconv.FormatInt(model.ConfigRevision(s), 10)
+	if link := rules.SLOLink(p.PublicURL, p.Tenant, s.ID); link != "" {
+		resource.Metadata.Annotations[k.PortalLink] = link
+	}
 	kube, err := Native(resource)
 	if err != nil {
 		return resource, err
@@ -74,7 +79,7 @@ func samePublished(current, desired k.Resource) bool {
 	if CanonicalDigest(current.Spec) != CanonicalDigest(desired.Spec) {
 		return false
 	}
-	for _, key := range []string{k.ProjectAnnotation, k.PortalPublisher, k.PortalTenant, k.PortalRevision, k.PortalDefinition, k.PortalProvider, k.PortalOrg} {
+	for _, key := range []string{k.ProjectAnnotation, k.PortalPublisher, k.PortalTenant, k.PortalRevision, k.PortalDefinition, k.PortalProvider, k.PortalOrg, k.PortalLink} {
 		if current.Metadata.Annotations[key] != desired.Metadata.Annotations[key] {
 			return false
 		}
@@ -123,6 +128,7 @@ func (p *Publisher) Plan(ctx context.Context, s model.SLO, target rules.Target) 
 	if err != nil {
 		return plan, err
 	}
+	plan.Group = rules.Linked(plan.Group, desired.Metadata.Annotations[k.PortalLink])
 	body, err := YAML(rules.File{Groups: []rules.Group{plan.Group}})
 	if err != nil {
 		return plan, err
@@ -308,7 +314,7 @@ func (p *Publisher) Identity(ctx context.Context, s model.SLO, target rules.Targ
 func RuleRevision(r k.Resource, tenant string) (int64, error) {
 	annotations := r.Metadata.Annotations
 	if annotations[k.PortalPublisher] == "" {
-		if annotations[k.PortalTenant] != "" || annotations[k.PortalRevision] != "" || annotations[k.PortalDefinition] != "" || annotations[k.PortalProvider] != "" || annotations[k.PortalOrg] != "" {
+		if annotations[k.PortalTenant] != "" || annotations[k.PortalRevision] != "" || annotations[k.PortalDefinition] != "" || annotations[k.PortalProvider] != "" || annotations[k.PortalOrg] != "" || annotations[k.PortalLink] != "" {
 			return 0, model.Invalid("incomplete portal publication identity")
 		}
 		return r.Metadata.Generation, nil

@@ -367,3 +367,53 @@ func TestAutomaticPolicyToggleDoesNotChangePinnedOperatorRoute(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+// A portal SLO published through the operator links its alerts to its portal
+// page: the server, which knows its public URL, stamps the link on the
+// resource and the operator renders it into the alerts it owns.
+func TestPortalPublicationLinksAlertsToTheSLOPage(t *testing.T) {
+	ctx := context.Background()
+	p, manager, kube, s := publisherFixture(t)
+	p.PublicURL = "https://nines.example"
+	link := "https://nines.example/tenants/commerce/slos/" + s.ID
+	plan, err := manager.PlanContext(ctx, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Resource.Metadata.Annotations[k.PortalLink] != link || !strings.Contains(plan.YAML, "slo_url: "+link) {
+		t.Fatalf("plan does not link the SLO page: %v\n%s", plan.Resource.Metadata.Annotations, plan.YAML)
+	}
+	if _, err := manager.Deploy(ctx, s, plan.Digest); err != nil {
+		t.Fatal(err)
+	}
+	current := kube.get(v1.SLOKind, s.ID)
+	controller := Controller{API: func() *API { api, _ := p.APIFor("team-commerce"); return api }(), Config: Config{Tenant: p.Tenant, Namespace: "team-commerce", Projects: []string{"commerce"}, Sources: map[string]Source{"primary": {Kind: "prometheus-operator", QueryURL: ""}}}}
+	if err := controller.Reconcile(ctx, current); err != nil {
+		t.Fatal(err)
+	}
+	var file rules.File
+	if err := json.Unmarshal(kube.get("PrometheusRule", RuleName(s.ID)).Spec, &file); err != nil {
+		t.Fatal(err)
+	}
+	alerts := 0
+	for _, rule := range file.Groups[0].Rules {
+		if rule.Alert == "" {
+			continue
+		}
+		alerts++
+		if rule.Annotations[rules.SLOLinkAnnotation] != link {
+			t.Fatalf("%s is not linked: %v", rule.Alert, rule.Annotations)
+		}
+	}
+	if alerts == 0 {
+		t.Fatal("no alerts rendered")
+	}
+	// The link belongs to portal publications only.
+	current = kube.get(v1.SLOKind, s.ID)
+	for _, key := range []string{k.PortalPublisher, k.PortalTenant, k.PortalRevision, k.PortalDefinition, k.PortalProvider, k.PortalOrg} {
+		delete(current.Metadata.Annotations, key)
+	}
+	if _, err := RuleRevision(current, p.Tenant); err == nil {
+		t.Fatal("a GitOps resource carried a portal link")
+	}
+}

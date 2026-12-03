@@ -21,6 +21,7 @@ import (
 	"github.com/ishantanu/nines/internal/intentmodel"
 	"github.com/ishantanu/nines/internal/investigation"
 	"github.com/ishantanu/nines/internal/kubediscovery"
+	"github.com/ishantanu/nines/internal/model"
 	"github.com/ishantanu/nines/internal/operator"
 	"github.com/ishantanu/nines/internal/providers"
 	"github.com/ishantanu/nines/internal/replay"
@@ -67,9 +68,9 @@ func initTenants(ctx context.Context, file string, demo, memory bool, token stri
 	return initTenantsWithIdentity(ctx, file, demo, memory, token, false)
 }
 func initTenantsWithIdentity(ctx context.Context, file string, demo, memory bool, token string, identityEnabled bool) ([]tenantRuntime, error) {
-	return initTenantsWithOptions(ctx, file, demo, memory, token, identityEnabled, false)
+	return initTenantsWithOptions(ctx, file, demo, memory, token, identityEnabled, false, "")
 }
-func initTenantsWithOptions(ctx context.Context, file string, demo, memory bool, token string, identityEnabled, collectorOnly bool) ([]tenantRuntime, error) {
+func initTenantsWithOptions(ctx context.Context, file string, demo, memory bool, token string, identityEnabled, collectorOnly bool, publicURL string) ([]tenantRuntime, error) {
 	var configured []tenancy.Resolved
 	if demo {
 		for _, t := range []struct{ id, name string }{{"default", "Commerce · demo"}, {"sandbox", "Sandbox · demo"}} {
@@ -115,7 +116,7 @@ func initTenantsWithOptions(ctx context.Context, file string, demo, memory bool,
 		}
 		return nil, err
 	}
-	o := tenantOptions{demo: demo, memory: memory, identityEnabled: identityEnabled, collectorOnly: collectorOnly, configDir: filepath.Dir(file)}
+	o := tenantOptions{demo: demo, memory: memory, identityEnabled: identityEnabled, collectorOnly: collectorOnly, configDir: filepath.Dir(file), publicURL: publicURL}
 	for _, t := range configured {
 		runtime, err := buildTenant(ctx, t, o)
 		if err != nil {
@@ -134,11 +135,18 @@ func initTenantsWithOptions(ctx context.Context, file string, demo, memory bool,
 	return out, nil
 }
 
+// sloLink links a tenant's generated alerts to their SLO pages.
+func sloLink(publicURL, tenant string) func(model.SLO) string {
+	return func(s model.SLO) string { return rules.SLOLink(publicURL, tenant, s.ID) }
+}
+
 // tenantOptions are the process-wide settings every tenant is built with.
 type tenantOptions struct {
 	demo, memory, identityEnabled, collectorOnly bool
 	// configDir resolves relative paths in the tenants file.
 	configDir string
+	// publicURL links generated alerts to their SLO page; empty omits links.
+	publicURL string
 }
 
 // buildTenant opens one tenant's stores and services. On error it closes
@@ -430,7 +438,7 @@ func buildTenant(ctx context.Context, t tenancy.Resolved, o tenantOptions) (tena
 			return tenantRuntime{}, gitErr
 		}
 	}
-	runtime := tenantRuntime{WorkflowWebhook: notification, ManagedSources: managed, IntentConversations: intentRepo, Replays: replayRepo, Investigations: invRepo, Workspace: httpapi.Workspace{ManagedSources: managed, IntentConversations: intentflow.New(svc, intentRepo), Replays: replay.New(svc, replayRepo), Investigations: investigation.New(svc, invRepo), Connections: connections, Rules: &rules.Manager{Tenant: t.Config.ID, Targets: ruleTargets, External: &operator.Publisher{Tenant: t.Config.ID, Store: st}}, ID: t.Config.ID, Name: t.Config.Name, Service: svc, Source: t.Config.Source, SourceAuth: auth, AccessConfig: t.Config.Access, Grants: t.Grants, Anonymous: len(t.Grants) == 0 && !o.identityEnabled, Workflows: wf, GitOps: gitDelivery}, Repository: repository, Webhook: t.Webhook}
+	runtime := tenantRuntime{WorkflowWebhook: notification, ManagedSources: managed, IntentConversations: intentRepo, Replays: replayRepo, Investigations: invRepo, Workspace: httpapi.Workspace{ManagedSources: managed, IntentConversations: intentflow.New(svc, intentRepo), Replays: replay.New(svc, replayRepo), Investigations: investigation.New(svc, invRepo), Connections: connections, Rules: &rules.Manager{Tenant: t.Config.ID, Targets: ruleTargets, External: &operator.Publisher{Tenant: t.Config.ID, Store: st, PublicURL: o.publicURL}, Link: sloLink(o.publicURL, t.Config.ID)}, ID: t.Config.ID, Name: t.Config.Name, Service: svc, Source: t.Config.Source, SourceAuth: auth, AccessConfig: t.Config.Access, Grants: t.Grants, Anonymous: len(t.Grants) == 0 && !o.identityEnabled, Workflows: wf, GitOps: gitDelivery}, Repository: repository, Webhook: t.Webhook}
 	if runs, ok := st.(store.WorkflowRunStore); ok {
 		reviews := runtime.Workspace.Investigations
 		engine := &automation.Engine{Tenant: t.Config.ID, Service: svc, Runs: runs, Reviews: reviews, Model: func() rm.Model { return reviews.Model }}

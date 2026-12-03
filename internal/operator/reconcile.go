@@ -60,7 +60,7 @@ func (c *Controller) Reconcile(ctx context.Context, r k.Resource) error {
 		if err != nil {
 			return err
 		}
-		if current.Metadata.UID != r.Metadata.UID || current.Metadata.Generation != r.Metadata.Generation || current.Metadata.Annotations[k.ProjectAnnotation] != r.Metadata.Annotations[k.ProjectAnnotation] || current.Metadata.Annotations[k.PortalPublisher] != r.Metadata.Annotations[k.PortalPublisher] || current.Metadata.Annotations[k.PortalTenant] != r.Metadata.Annotations[k.PortalTenant] || current.Metadata.Annotations[k.PortalRevision] != r.Metadata.Annotations[k.PortalRevision] || current.Metadata.Annotations[k.PortalDefinition] != r.Metadata.Annotations[k.PortalDefinition] || current.Metadata.Annotations[k.PortalProvider] != r.Metadata.Annotations[k.PortalProvider] || current.Metadata.Annotations[k.PortalOrg] != r.Metadata.Annotations[k.PortalOrg] || (current.Metadata.DeletionTimestamp == nil) != (r.Metadata.DeletionTimestamp == nil) {
+		if current.Metadata.UID != r.Metadata.UID || current.Metadata.Generation != r.Metadata.Generation || current.Metadata.Annotations[k.ProjectAnnotation] != r.Metadata.Annotations[k.ProjectAnnotation] || current.Metadata.Annotations[k.PortalPublisher] != r.Metadata.Annotations[k.PortalPublisher] || current.Metadata.Annotations[k.PortalTenant] != r.Metadata.Annotations[k.PortalTenant] || current.Metadata.Annotations[k.PortalRevision] != r.Metadata.Annotations[k.PortalRevision] || current.Metadata.Annotations[k.PortalDefinition] != r.Metadata.Annotations[k.PortalDefinition] || current.Metadata.Annotations[k.PortalProvider] != r.Metadata.Annotations[k.PortalProvider] || current.Metadata.Annotations[k.PortalOrg] != r.Metadata.Annotations[k.PortalOrg] || current.Metadata.Annotations[k.PortalLink] != r.Metadata.Annotations[k.PortalLink] || (current.Metadata.DeletionTimestamp == nil) != (r.Metadata.DeletionTimestamp == nil) {
 			return model.ErrRevisionConflict
 		}
 		if leaseGuard != nil {
@@ -164,7 +164,7 @@ func (c *Controller) reconcile(ctx context.Context, r k.Resource) (k.Status, err
 		return status, model.Invalid("source/destination changes require deleting this resource with its original route configuration before recreating it")
 	}
 	if target.Kind == "prometheus-operator" {
-		rendered, e := PrometheusRule(*d.SLO, c.Config.Tenant, c.Config.Namespace, r.Metadata.UID, target.PrometheusLabels, revision)
+		rendered, e := PrometheusRule(*d.SLO, c.Config.Tenant, c.Config.Namespace, r.Metadata.UID, r.Metadata.Annotations[k.PortalLink], target.PrometheusLabels, revision)
 		if e != nil {
 			return status, e
 		}
@@ -201,7 +201,8 @@ func (c *Controller) reconcile(ctx context.Context, r k.Resource) (k.Status, err
 	if e != nil {
 		return status, e
 	}
-	manager := rules.Manager{BeforeWrite: c.API.BeforeWrite, Tenant: c.Config.Tenant, OwnerUID: r.Metadata.UID, Targets: map[string]rules.Target{source: configured}}
+	link := r.Metadata.Annotations[k.PortalLink]
+	manager := rules.Manager{BeforeWrite: c.API.BeforeWrite, Tenant: c.Config.Tenant, OwnerUID: r.Metadata.UID, Targets: map[string]rules.Target{source: configured}, Link: func(model.SLO) string { return link }}
 	slo := d.SLO.SLO()
 	slo.Revision = revision
 	plan, e := manager.Plan(slo)

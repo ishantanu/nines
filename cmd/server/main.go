@@ -89,7 +89,7 @@ func run(log *slog.Logger) error {
 		}
 	}
 	startup, cancel := context.WithTimeout(ctx, 60*time.Second)
-	runtimes, err := initTenantsWithOptions(startup, *tenantsFile, *demo, *memory, token, *authFile != "", *processRole == "collector")
+	runtimes, err := initTenantsWithOptions(startup, *tenantsFile, *demo, *memory, token, *authFile != "", *processRole == "collector", authConfig.PublicURL)
 	cancel()
 	if err != nil {
 		return err
@@ -140,7 +140,7 @@ func run(log *slog.Logger) error {
 	// Tenants created in the platform console live in the identity database,
 	// so they exist only when identity is configured and storage is durable.
 	registry := *authFile != "" && !*demo && !*memory
-	options := tenantOptions{identityEnabled: true, collectorOnly: *processRole == "collector"}
+	options := tenantOptions{identityEnabled: true, collectorOnly: *processRole == "collector", publicURL: authConfig.PublicURL}
 	// nines.tenants and the registry's last success, from the reconciler
 	// once there is one; until then, the configured tenants.
 	var registryState atomic.Pointer[tenantReconciler]
