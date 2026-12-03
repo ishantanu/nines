@@ -2,9 +2,11 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	v1 "github.com/ishantanu/nines/api/v1alpha1"
@@ -25,12 +27,14 @@ func TestBudgetCIGateFailsClosedAndUsesTenantScope(t *testing.T) {
 			defer server.Close()
 			var out bytes.Buffer
 			err := run([]string{"budget", "api", "--server", server.URL, "--tenant", "alpha", "--expected-revision", "3", "--check"}, &out)
-			if state == "proceed" {
-				if err != nil {
-					t.Fatal(err)
-				}
-			} else if err == nil || exitCode(err) != 7 {
-				t.Fatal("CI gate allowed non-proceed state", state, err)
+			// Insufficient evidence is not a policy verdict and has its own
+			// exit code; every other state that is not proceed refuses.
+			want := map[string]int{"proceed": 0, "insufficient_evidence": 8}[state]
+			if want == 0 && state != "proceed" {
+				want = 7
+			}
+			if got := map[bool]int{true: 0, false: exitCode(err)}[err == nil]; got != want {
+				t.Fatal("CI gate exit code", state, got, want, err)
 			}
 			if !json.Valid(out.Bytes()) {
 				t.Fatal("machine decision output missing", out.String())
@@ -70,6 +74,11 @@ func TestBudgetCIGateRejectsIncompleteOrMismatchedProceedEvidence(t *testing.T) 
 		{"stale evidence", func(d *v1.ErrorBudgetDecision) { d.Evidence.Freshness.State = "stale" }},
 		{"missing policy", func(d *v1.ErrorBudgetDecision) { d.PolicyDigest = "" }},
 	} {
+		// Identity faults refuse outright; weak evidence is insufficient.
+		want := map[string]int{"wrong revision": 7, "wrong tenant": 7, "missing policy": 7}[tc.name]
+		if want == 0 {
+			want = 8
+		}
 		t.Run(tc.name, func(t *testing.T) {
 			cliEnv(t)
 			d := v1.ErrorBudgetDecision{APIVersion: v1.APIVersion, Tenant: "alpha", SLOID: "api", Revision: 3, DefinitionDigest: "definition", PolicyDigest: "policy", SourceDigest: "source", State: "proceed", QualityState: "usable", Evidence: &v1.BudgetEvidence{Coverage: 1, Total: 1000, Freshness: v1.Freshness{State: "fresh"}}, Advisory: true}
@@ -81,8 +90,31 @@ func TestBudgetCIGateRejectsIncompleteOrMismatchedProceedEvidence(t *testing.T) 
 			defer server.Close()
 			var out bytes.Buffer
 			err := run([]string{"budget", "api", "--server", server.URL, "--tenant", "alpha", "--expected-revision", "3", "--check"}, &out)
-			if err == nil || exitCode(err) != 7 {
+			if err == nil || exitCode(err) != want {
 				t.Fatal("invalid proceed evidence passed the gate", err)
+			}
+		})
+	}
+}
+
+// A team adopting the gate can let insufficient evidence through on purpose,
+// with a warning, while a policy refusal still fails.
+func TestBudgetCIGateAllowsInsufficientEvidenceOnlyWhenAsked(t *testing.T) {
+	for state, want := range map[string]int{"insufficient_evidence": 0, "blocked": 7} {
+		t.Run(state, func(t *testing.T) {
+			cliEnv(t)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(v1.ErrorBudgetDecision{APIVersion: v1.APIVersion, Tenant: "alpha", SLOID: "api", Revision: 3, DefinitionDigest: "definition", PolicyDigest: "policy", SourceDigest: "source", State: state, QualityState: "limited", Advisory: true})
+			}))
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			err := execute(context.Background(), []string{"budget", "api", "--server", server.URL, "--tenant", "alpha", "--check", "--allow-insufficient-evidence"}, &out, &errOut)
+			if got := map[bool]int{true: 0, false: exitCode(err)}[err == nil]; got != want {
+				t.Fatal(state, got, err)
+			}
+			if want == 0 && !strings.Contains(errOut.String(), "Warning: evidence is insufficient") {
+				t.Fatalf("no warning: %q", errOut.String())
 			}
 		})
 	}

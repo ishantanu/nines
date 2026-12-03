@@ -35,6 +35,7 @@ The first beta. The stable core is now covered by the [compatibility and depreca
 ### Alerting
 
 - **Burn alerts keep working across edits and short gaps.** Generated burn alerts used to go silent after any SLO edit, because recorded interval series were keyed on the revision and coverage restarted, and after any missed rule evaluation, because the default required every interval. Interval series are now keyed on what they measure (`nines_measurement_key`), so edits that keep the measurement keep their history; `minCoverage` defaults to 0.8; and a `NinesSLOMeasurementMissing` warning fires when an SLO is not being measured. Each window's event count is recorded as `nines:slo_events:total`.
+- **`nines budget --check` tells a refusal from missing evidence.** Exit code 7 still means the error-budget policy does not permit proceeding; exit code 8 now means the evidence is insufficient to decide, as during a new SLO's first window. `--allow-insufficient-evidence` lets those cases pass with a warning while a team adopts the gate. `nines capabilities` lists both codes, and `--agent` errors name them (`budget_policy`, `budget_evidence_insufficient`).
 
 ### Experimental
 

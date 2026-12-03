@@ -98,8 +98,10 @@ nines budget api --check
 ```
 
 - Without `--check`, the command prints the decision for inspection.
-  - With it, only a scoped, configured `proceed` decision succeeds.
-  - Other states, unknown states and missing or mismatched decision identity fail with exit code 7.
+  - With it, only a scoped, configured `proceed` decision with sufficient evidence succeeds.
+  - Exit code **7**: the policy does not permit proceeding (`blocked`, `review_required`, `not_configured` or an unknown state), or the decision is missing or does not match the requested SLO and revision.
+  - Exit code **8**: the evidence is insufficient to decide (`insufficient_evidence`, or partial coverage, stale data or too few events). This is normal for a new SLO's first window or after a measurement change, which never yield `proceed` until the window fills.
+  - While adopting the gate, `--allow-insufficient-evidence` lets exit code 8 cases succeed, with a warning on standard error. Policy refusals still fail. Remove the flag once the SLO has a full window of evidence.
   - HTTP, authentication and revision errors retain their existing CLI exit codes.
   - JSON output remains available on stdout; the failure is reported separately.
 - Use `--expected-revision N` when the pipeline must evaluate a specific current definition.

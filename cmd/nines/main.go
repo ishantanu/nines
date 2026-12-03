@@ -55,7 +55,8 @@ func coreCommand(action, kind string, o *options) *cobra.Command {
 	}
 	output := new(string)
 	pathOut := flags.String("out", "", "write generated YAML to a new file")
-	budgetCheck := flags.Bool("check", false, "exit 7 unless the configured error-budget decision is proceed")
+	budgetCheck := flags.Bool("check", false, "exit 7 when the error-budget policy does not permit proceeding, 8 when evidence is insufficient to decide")
+	allowInsufficient := flags.Bool("allow-insufficient-evidence", false, "with --check, succeed with a warning when evidence is insufficient to decide, such as during a new SLO's first window")
 	cohorts := flags.Bool("cohorts", false, "explicitly query bounded cohort counts from the configured provider")
 	customers := flags.Bool("customers", false, "explicitly read per-customer reliability for the SLO's allowlist from the configured provider")
 	recent := flags.Bool("recent", false, "collect a bounded recent range using the server clock")
@@ -637,8 +638,22 @@ func coreCommand(action, kind string, o *options) *cobra.Command {
 		}
 		if action == "budget" && *budgetCheck {
 			var decision v1.ErrorBudgetDecision
-			if err := json.Unmarshal(data, &decision); err != nil || decision.APIVersion != v1.APIVersion || decision.SLOID != id || decision.Tenant != *tenant || decision.Revision < 1 || (visited["expected-revision"] && decision.Revision != *expected) || decision.DefinitionDigest == "" || decision.PolicyDigest == "" || decision.State != "proceed" || decision.QualityState != "usable" || decision.SourceDigest == "" || decision.Evidence == nil || decision.Evidence.Coverage != 1 || decision.Evidence.Total <= 0 || decision.Evidence.Total < decision.Evidence.MinimumEvents || decision.Evidence.Freshness.State != "fresh" {
-				return &cliError{Code: "budget_policy", Message: "error-budget policy does not permit proceeding; review the decision evidence", Exit: 7}
+			if err := json.Unmarshal(data, &decision); err != nil || decision.APIVersion != v1.APIVersion || decision.SLOID != id || decision.Tenant != *tenant || decision.Revision < 1 || (visited["expected-revision"] && decision.Revision != *expected) || decision.DefinitionDigest == "" || decision.PolicyDigest == "" || decision.SourceDigest == "" {
+				return &cliError{Code: "budget_policy", Message: "the error-budget decision is missing or does not match the requested SLO and revision", Exit: 7}
+			}
+			sufficient := decision.State != "insufficient_evidence" && decision.QualityState == "usable" && decision.Evidence != nil && decision.Evidence.Coverage == 1 && decision.Evidence.Total > 0 && decision.Evidence.Total >= decision.Evidence.MinimumEvents && decision.Evidence.Freshness.State == "fresh"
+			switch {
+			case decision.State == "proceed" && sufficient:
+			case decision.State == "proceed" || decision.State == "insufficient_evidence":
+				// Not a policy verdict: the evidence cannot support one yet,
+				// as during a new SLO's first window.
+				if *allowInsufficient {
+					_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Warning: evidence is insufficient for an error-budget decision; proceeding because of --allow-insufficient-evidence")
+					return nil
+				}
+				return &cliError{Code: "budget_evidence_insufficient", Message: "evidence is insufficient for an error-budget decision; review coverage, freshness and counts, or pass --allow-insufficient-evidence", Exit: 8}
+			default:
+				return &cliError{Code: "budget_policy", Message: "error-budget policy does not permit proceeding (" + decision.State + "); review the decision evidence", Exit: 7}
 			}
 		}
 		return nil

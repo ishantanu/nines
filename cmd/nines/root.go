@@ -252,7 +252,7 @@ func rootCommand(o *options, out, errOut io.Writer) *cobra.Command {
 }
 func exposeCoreFlags(c *cobra.Command, fs *pflag.FlagSet, a string) {
 	def := "file window step target source lifecycle label short-window long-window burn-rate for min-coverage min-events confidence good-query total-query no-policy"
-	allowed := map[string]string{"init": "out name project service display-name " + strings.ReplaceAll(def, "file ", ""), "validate": def, "plan": def, "apply": def + " expected-revision", "get": "", "export": "out", "describe": "", "context": "expected-revision at limit cursor", "search": "kind query project limit cursor linked-slo", "status": "", "quality": "cohorts customers expected-revision", "budget": "check expected-revision", "integration": "", "history": "from to range resolution revision", "collect": "from to recent", "events": "id", "connections-list": "", "connections-test": "", "rules-generate": "out " + def, "rules-plan": "id", "rules-apply": "id expected-digest", "rules-pause": "id expected-revision", "rules-resume": "id expected-revision", "rules-withdraw": "id expected-digest"}[a]
+	allowed := map[string]string{"init": "out name project service display-name " + strings.ReplaceAll(def, "file ", ""), "validate": def, "plan": def, "apply": def + " expected-revision", "get": "", "export": "out", "describe": "", "context": "expected-revision at limit cursor", "search": "kind query project limit cursor linked-slo", "status": "", "quality": "cohorts customers expected-revision", "budget": "check allow-insufficient-evidence expected-revision", "integration": "", "history": "from to range resolution revision", "collect": "from to recent", "events": "id", "connections-list": "", "connections-test": "", "rules-generate": "out " + def, "rules-plan": "id", "rules-apply": "id expected-digest", "rules-pause": "id expected-revision", "rules-resume": "id expected-revision", "rules-withdraw": "id expected-digest"}[a]
 	for _, name := range strings.Fields(allowed) {
 		c.Flags().AddFlag(fs.Lookup(name))
 	}
@@ -363,6 +363,15 @@ func exitCode(e error) int {
 
 	return 1
 }
+
+// errorCode names an exit code for --agent output; a CLI error keeps its own.
+func errorCode(e error) string {
+	var ce *cliError
+	if errors.As(e, &ce) && ce.Code != "" {
+		return ce.Code
+	}
+	return map[int]string{1: "error", 2: "usage", 3: "unauthenticated", 4: "forbidden", 5: "conflict", 6: "unavailable"}[exitCode(e)]
+}
 func agentArg(args []string) bool {
 	for _, a := range args {
 		if a == "--agent" || a == "-agent" || a == "--agent=true" {
@@ -373,7 +382,7 @@ func agentArg(args []string) bool {
 }
 func writeError(w io.Writer, e error, agent bool) {
 	if agent {
-		_ = json.NewEncoder(w).Encode(map[string]any{"apiVersion": "nines.dev/v1alpha1", "kind": "CLIError", "error": map[string]any{"code": map[int]string{1: "error", 2: "usage", 3: "unauthenticated", 4: "forbidden", 5: "conflict", 6: "unavailable"}[exitCode(e)], "message": e.Error(), "exitCode": exitCode(e)}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"apiVersion": "nines.dev/v1alpha1", "kind": "CLIError", "error": map[string]any{"code": errorCode(e), "message": e.Error(), "exitCode": exitCode(e)}})
 	} else {
 		// Reporting already failed; there is no second output channel to retry.
 		_, _ = fmt.Fprintf(w, "Error: %s\n", e)
