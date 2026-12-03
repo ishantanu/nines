@@ -24,6 +24,11 @@ export function api(request: APIRequestContext) {
         },
         data: yaml,
       }),
+    samples: (slo: string, samples: object[]) =>
+      request.post(`/api/slos/${slo}/samples`, {
+        headers,
+        data: { samples },
+      }),
     alert: (signals: object[]) =>
       request.post("/api/burns/alerts", { headers, data: { signals } }),
     budget: async (slo: string) => {

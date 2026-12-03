@@ -1,10 +1,12 @@
 package rules
 
 import (
+	"maps"
 	"strconv"
 	"strings"
 	"testing"
 
+	v1 "github.com/ishantanu/nines/api/v1alpha1"
 	"github.com/ishantanu/nines/internal/model"
 )
 
@@ -89,6 +91,43 @@ func TestMeasurementMissingAlert(t *testing.T) {
 	for _, r := range group.Rules {
 		if r.Alert != "" {
 			t.Fatal("an SLO without burn alerts got an alert", r.Alert)
+		}
+	}
+}
+
+// Alerts route on the SLO's service and owner, link the runbook, and keep one
+// identity across edits: they evaluate the current revision without
+// carrying it, so Alertmanager sees the same alert before and after.
+func TestAlertsRouteAndKeepTheirIdentityAcrossEdits(t *testing.T) {
+	s := model.SLO{ID: "checkout", Project: "p", Service: "checkout-api", Name: "Checkout", Target: .99, WindowSeconds: 86400, StepSeconds: 60, GoodQuery: "vector(99)", TotalQuery: "vector(100)", Revision: 4,
+		ErrorBudgetPolicy: &v1.ErrorBudgetPolicy{Owner: "payments", RunbookURL: "https://runbooks.example/checkout"},
+		Policies:          []model.Policy{{Name: "fast", Severity: "critical", ShortWindowSeconds: 300, LongWindowSeconds: 3600, BurnRate: 14.4, MinCoverage: 0.8}}}
+	alerts := func(s model.SLO) map[string]Rule {
+		group, err := GenerateOwned(s, "commerce", "uid")
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]Rule{}
+		for _, r := range group.Rules {
+			if r.Alert != "" {
+				out[r.Alert] = r
+			}
+		}
+		return out
+	}
+	before := alerts(s)
+	for name, r := range before {
+		if r.Labels["service"] != "checkout-api" || r.Labels["owner"] != "payments" || r.Annotations["runbook_url"] != "https://runbooks.example/checkout" {
+			t.Fatalf("%s: %+v %+v", name, r.Labels, r.Annotations)
+		}
+		if _, ok := r.Labels["nines_revision"]; ok || !strings.Contains(r.Expr, `nines_revision="4"`) || !strings.HasPrefix(r.Expr, "max without (nines_revision, window) (") {
+			t.Fatalf("%s identity: %+v %s", name, r.Labels, r.Expr)
+		}
+	}
+	s.Revision, s.Target = 5, 0.995
+	for name, r := range alerts(s) {
+		if !maps.Equal(r.Labels, before[name].Labels) {
+			t.Fatalf("%s changed identity across an edit: %v -> %v", name, before[name].Labels, r.Labels)
 		}
 	}
 }

@@ -40,6 +40,8 @@ func fallbackRoute(path string) string {
 	switch {
 	case path == "/healthz":
 		return "/healthz"
+	case path == "/livez":
+		return "/livez"
 	case path == "/api/tenants":
 		return "/api/tenants"
 	case strings.HasPrefix(path, "/api/"):

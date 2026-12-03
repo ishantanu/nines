@@ -69,6 +69,7 @@ check:
 release-check:
 	python3 -m unittest discover -s scripts/release -p 'test_*.py'
 	python3 -m unittest discover -s scripts/ci -p 'test_*.py'
+	python3 scripts/release/changelog.py check
 	python3 scripts/release/source.py
 public-source:
 	python3 scripts/release/source.py --out dist/public-source

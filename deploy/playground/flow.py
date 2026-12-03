@@ -186,7 +186,7 @@ def verify():
             tenant + " healthy alert baseline",
             lambda t=tenant: not query(
                 t,
-                f'ALERTS{{alertname="NinesSLOBurnRate",nines_tenant="{t}",nines_revision="{revisions[t]}",alertstate="firing"}}',
+                f'ALERTS{{alertname="NinesSLOBurnRate",nines_tenant="{t}",nines_slo="{SLO}",alertstate="firing"}}',
             )
             and status(t)["alert"]["phase"] == "inactive",
             300,
@@ -206,7 +206,7 @@ def verify():
                     tenant + " " + severity + " external alert firing",
                     lambda t=tenant, p=policy, s=severity: query(
                         t,
-                        f'ALERTS{{alertname="NinesSLOBurnRate",nines_tenant="{t}",nines_revision="{revisions[t]}",nines_policy="{p}",severity="{s}",alertstate="firing"}}',
+                        f'ALERTS{{alertname="NinesSLOBurnRate",nines_tenant="{t}",nines_slo="{SLO}",nines_policy="{p}",severity="{s}",alertstate="firing"}}',
                     ),
                     300,
                 )
@@ -229,7 +229,7 @@ def verify():
             tenant + " external burn alert recovered",
             lambda t=tenant: not query(
                 t,
-                f'ALERTS{{alertname="NinesSLOBurnRate",nines_tenant="{t}",nines_revision="{revisions[t]}",alertstate="firing"}}',
+                f'ALERTS{{alertname="NinesSLOBurnRate",nines_tenant="{t}",nines_slo="{SLO}",alertstate="firing"}}',
             ),
             300,
         )

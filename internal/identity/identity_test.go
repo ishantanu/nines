@@ -389,6 +389,15 @@ func TestTenantTeamMembershipAndServiceAccountRevocation(t *testing.T) {
 	if _, _, err = s.CreateAccount(ctx, owner, "alpha", "owner", "Owner", "owner", time.Now().Add(time.Hour)); !errors.Is(err, ErrInvalid) {
 		t.Fatal("machine owner allowed")
 	}
+	// A service account may carry the alerts role, for an alert sender; a
+	// person's membership may not.
+	_, sender, err := s.CreateAccount(ctx, owner, "alpha", "alertmanager", "Alertmanager", "alerts", time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if machine, err := s.ServiceActor(ctx, sender); err != nil || machine.Grants["alpha"] != "alerts" {
+		t.Fatal(machine, err)
+	}
 	if err = s.RevokeAccount(ctx, owner, "alpha", "agent"); err != nil {
 		t.Fatal(err)
 	}

@@ -562,8 +562,10 @@ func TestMeasurementEditsUseNewRuleRevisionAndAlertIdentity(t *testing.T) {
 	for _, generated := range file.Groups[0].Rules {
 		if generated.Alert != "" {
 			alert = true
-			if generated.Labels["nines_revision"] != "2" {
-				t.Fatal("alert timer identity did not advance", generated.Labels)
+			// The alert evaluates the new revision but keeps its identity,
+			// so a firing alert stays firing across the edit.
+			if generated.Labels["nines_revision"] != "" || !strings.Contains(generated.Expr, `nines_revision="2"`) {
+				t.Fatal("alert identity or evaluated revision wrong", generated.Labels)
 			}
 		}
 	}
@@ -602,7 +604,7 @@ func TestMeasurementEditsUseNewRuleRevisionAndAlertIdentity(t *testing.T) {
 		t.Fatal("old interval history reused", key)
 	}
 	for _, generated := range file.Groups[0].Rules {
-		if !strings.HasSuffix(generated.Record, ":interval") && generated.Labels["nines_revision"] != "3" {
+		if generated.Record != "" && !strings.HasSuffix(generated.Record, ":interval") && generated.Labels["nines_revision"] != "3" {
 			t.Fatal("old history reused", generated.Labels)
 		}
 	}
