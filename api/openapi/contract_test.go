@@ -288,3 +288,32 @@ func TestContractCoversTheStableSurface(t *testing.T) {
 		}
 	}
 }
+
+// Fields that belong to an experimental feature inside an otherwise stable
+// schema say so, so the compatibility policy is not read as covering them.
+func TestExperimentalFieldsInStableSchemasAreMarked(t *testing.T) {
+	data, err := os.ReadFile("v1alpha1.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Components struct {
+			Schemas map[string]struct {
+				Properties map[string]map[string]any `yaml:"properties"`
+			} `yaml:"schemas"`
+		} `yaml:"components"`
+	}
+	if err = yaml.Unmarshal(data, &spec); err != nil {
+		t.Fatal(err)
+	}
+	for schema, fields := range map[string][]string{
+		"ErrorBudgetPolicy":   {"postmortemAbove"},
+		"ErrorBudgetDecision": {"requiredPostmortems", "overdueActionItems"},
+	} {
+		for _, field := range fields {
+			if spec.Components.Schemas[schema].Properties[field]["x-nines-maturity"] != "experimental" {
+				t.Errorf("%s.%s belongs to budget burns: mark it x-nines-maturity: experimental", schema, field)
+			}
+		}
+	}
+}

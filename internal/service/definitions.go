@@ -41,8 +41,21 @@ func (s *Service) PlanDefinition(ctx context.Context, d model.Definition) (Resou
 	}
 	d = s.keepProvenance(ctx, d)
 	p, err := s.planDefinition(ctx, d)
-	p.Notes = d.Notes
+	p.Notes = append(d.Notes, s.experimentalFieldNotes(d)...)
 	return p, err
+}
+
+// experimentalFieldNotes say when a definition sets a field that belongs to
+// an experimental feature this server has turned off: it is stored, but
+// does nothing until the feature is on.
+func (s *Service) experimentalFieldNotes(d model.Definition) []string {
+	if d.SLO == nil || s.IncidentsEnabled {
+		return nil
+	}
+	if p := d.SLO.SLO().ErrorBudgetPolicy; p != nil && p.PostmortemAbove > 0 {
+		return []string{"errorBudgetPolicy.postmortemAbove is experimental and has no effect until the burns feature is on (NINES_FEATURES=burns)"}
+	}
+	return nil
 }
 
 func (s *Service) planDefinition(ctx context.Context, d model.Definition) (ResourcePlan, error) {

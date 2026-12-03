@@ -35,6 +35,7 @@ The first beta. The stable core is now covered by the [compatibility and depreca
 ### Alerting
 
 - **Burn alerts keep working across edits and short gaps.** Generated burn alerts used to go silent after any SLO edit, because recorded interval series were keyed on the revision and coverage restarted, and after any missed rule evaluation, because the default required every interval. Interval series are now keyed on what they measure (`nines_measurement_key`), so edits that keep the measurement keep their history; `minCoverage` defaults to 0.8; and a `NinesSLOMeasurementMissing` warning fires when an SLO is not being measured. Each window's event count is recorded as `nines:slo_events:total`.
+- **Experimental fields in stable schemas are marked.** `errorBudgetPolicy.postmortemAbove`, `requiredPostmortems` and `overdueActionItems` belong to budget burns: the OpenAPI contract marks them `x-nines-maturity: experimental`, the compatibility policy excludes them, and planning notes when `postmortemAbove` is set while burns are off.
 
 ### Experimental
 

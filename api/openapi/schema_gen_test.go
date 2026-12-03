@@ -313,7 +313,7 @@ func deepCopy(n *yaml.Node) *yaml.Node {
 	return &c
 }
 
-var annotationKeys = []string{"description", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "pattern", "enum", "minLength", "maxLength", "minItems", "maxItems", "examples", "deprecated"}
+var annotationKeys = []string{"description", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "pattern", "enum", "minLength", "maxLength", "minItems", "maxItems", "examples", "deprecated", "x-nines-maturity"}
 
 // withAnnotations copies human-written annotations from the spec's current
 // schema onto the generated one, at the schema and property level.

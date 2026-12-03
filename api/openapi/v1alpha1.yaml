@@ -6428,7 +6428,8 @@ components:
           format: date-time
           type: string
         overdueActionItems:
-          description: Open budget burn action items on this SLO that are past their due date.
+          description: Open budget burn action items on this SLO that are past their due date. Experimental, with the burns feature.
+          x-nines-maturity: experimental
           items:
             $ref: '#/components/schemas/OverdueActionItem'
           type: array
@@ -6445,7 +6446,8 @@ components:
             - array
             - 'null'
         requiredPostmortems:
-          description: Recent budget burns whose postmortem the policy requires and that have none published yet.
+          description: Recent budget burns whose postmortem the policy requires and that have none published yet. Experimental, with the burns feature.
+          x-nines-maturity: experimental
           items:
             $ref: '#/components/schemas/RequiredPostmortem'
           type: array
@@ -6489,7 +6491,8 @@ components:
         owner:
           type: string
         postmortemAbove:
-          description: Share of the error budget one budget burn may consume before a postmortem is required; 0 turns it off.
+          description: Share of the error budget one budget burn may consume before a postmortem is required; 0 turns it off. Experimental, with the burns feature.
+          x-nines-maturity: experimental
           maximum: 1
           minimum: 0
           type: number
