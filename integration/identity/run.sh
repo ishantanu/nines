@@ -47,7 +47,7 @@ for attempt in $(seq 1 60); do
       exit 1
     fi
   done
-  if docker exec "$name-database" pg_isready -U nines_identity >/dev/null 2>&1 \
+  if docker exec "$name-database" pg_isready -h 127.0.0.1 -U nines_identity >/dev/null 2>&1 \
     && docker exec --env LDAPTLS_CACERT=/fixture/ca.pem "$name-ldap" \
       ldapsearch -x -ZZ -H ldap://127.0.0.1:1389 -D cn=reader,dc=example,dc=test \
       -y /fixture/reader-password -b dc=example,dc=test -s base dn >/dev/null 2>&1; then ready=true; break; fi

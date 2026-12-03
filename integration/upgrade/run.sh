@@ -33,7 +33,7 @@ sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum 
 docker run -d --rm --name "$container" -e POSTGRES_PASSWORD=upgrade-test -p 127.0.0.1::5432 postgres:17-alpine >/dev/null
 port=$(docker port "$container" 5432/tcp | head -1 | sed 's/.*://')
 for _ in $(seq 1 60); do
-  docker exec "$container" pg_isready -U postgres >/dev/null 2>&1 && break
+  docker exec "$container" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break
   sleep 1
 done
 psql() { docker exec "$container" psql -U postgres -v ON_ERROR_STOP=1 -qtA "$@"; }
