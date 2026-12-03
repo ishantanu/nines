@@ -71,6 +71,8 @@ Use a least-privilege API key and an explicit tenant for connected CLI/MCP work.
 
 ## Pull requests
 
+Describe user-visible changes in a changelog fragment, `changes/<name>.md`, not in `CHANGELOG.md`: see [`changes/README.md`](changes/README.md). Separate files mean pull requests never conflict over the changelog; the release folds them in.
+
 CI runs once per pull request and again on `main` after merging. A pull request that changes only documentation (`docs/`, issue templates and Markdown at the repository root) runs lint, unit and contract tests and skips the integration jobs that start backends, clusters and browsers; `scripts/ci/changes.py` decides, and every other change runs everything.
 
 Describe the user-visible problem, resulting behavior and verification. Keep changes scoped. Call out changes to calculation semantics, YAML fields, role checks or provider routing. A release candidate requires a green clean-checkout CI run; a local passing report alone is not a release.
