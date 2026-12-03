@@ -7,7 +7,8 @@ import type { Plugin } from "vite";
 // from the same-repository sibling or the reviewed copy in third_party/licenses
 // (see third_party/license-sources.json for provenance).
 const fallbackNotices: Record<string, string> = {
-  "@astryxdesign/core": "./node_modules/@astryxdesign/theme-neutral/LICENSE",
+  "@astryxdesign/core": "../third_party/licenses/astryx.LICENSE",
+  "@astryxdesign/theme-neutral": "../third_party/licenses/astryx.LICENSE",
   "@stylexjs/stylex": "../third_party/licenses/stylex.LICENSE",
   "@stylexjs/shared": "../third_party/licenses/stylex.LICENSE",
   "@stylexjs/babel-plugin": "../third_party/licenses/stylex.LICENSE",
