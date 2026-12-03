@@ -7,6 +7,13 @@
     "sha256": "e49e62397b603438476e0d6b5ca3b6e6d4f23a80594e596aff29ac04fa3e1b1c"
   },
   {
+    "repository": "https://github.com/rrweb-io/rrweb",
+    "version": "2.2.2",
+    "file": "licenses/rrweb.LICENSE",
+    "sourceURL": "https://raw.githubusercontent.com/rrweb-io/rrweb/801c984d205bfab0f162d775b38033bd09c86b7a/LICENSE",
+    "sha256": "e49e62397b603438476e0d6b5ca3b6e6d4f23a80594e596aff29ac04fa3e1b1c"
+  },
+  {
     "package": "react-remove-scroll-bar",
     "repository": "https://github.com/theKashey/react-remove-scroll-bar",
     "version": "2.3.8",
@@ -39,5 +46,13 @@
     "sourceURL": "https://raw.githubusercontent.com/jensyt/imurmurhash-js/9f40361c7e2835a9b7b8eaa1cbab2a9f94ee22a2/LICENSE",
     "sha256": "fa0943ddcaa857d901a9eb92254d89876297ecdfbc884d294a927df08ebcbbe8",
     "reviewNote": "Upstream repository LICENSE at the pinned commit; the published npm package ships no license file. Maintainer review required."
+  },
+  {
+    "repository": "https://github.com/meta/astryx",
+    "version": "0.7.17",
+    "file": "licenses/astryx.LICENSE",
+    "sourceURL": "https://raw.githubusercontent.com/meta/astryx/0b48882df9c0bf8e49c8f7306737b6972c8dcd15/LICENSE",
+    "sha256": "a6855be541fc8f446acd1bc4f2f8efce1ace6dce71dba32fcd8da553ee54b473",
+    "reviewNote": "Upstream repository LICENSE at the v0.7.17 tag; from 0.7.17 the published npm packages ship no license file. Identical to the LICENSE shipped in @astryxdesign/theme-neutral 0.7.16."
   }
 ]
