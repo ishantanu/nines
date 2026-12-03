@@ -6,6 +6,13 @@ This page states what you can rely on when you upgrade Nines, and how much notic
 
 The policy covers every capability at the stable or beta [maturity level](maturity.md). Experimental capabilities are excluded: they are opt-in, labelled in the portal and in `nines capabilities --agent`, and may change or be removed in any release.
 
+Some stable schemas carry a field that belongs to an experimental feature. Those fields are excluded too, and the [OpenAPI contract](https://github.com/ishantanu/nines/blob/main/api/openapi/v1alpha1.yaml) marks each with `x-nines-maturity: experimental`:
+
+- `errorBudgetPolicy.postmortemAbove`, in SLO definitions (budget burns);
+- `requiredPostmortems` and `overdueActionItems`, in error budget decisions (budget burns).
+
+While the feature is off, the field is stored but does nothing, and `nines plan` says so in its notes.
+
 It applies to these surfaces:
 
 | Surface                                | What is covered                                                                                            |
