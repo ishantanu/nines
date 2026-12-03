@@ -211,6 +211,7 @@ connections:
 - **Editing an SLO.** Interval series (`nines:sli_good:interval`, `nines:sli_total:interval`) are labelled `nines_measurement_key`: what they measure, from the connection, queries, step and interval judging. An edit that keeps those, such as a new target, window, name or policy, keeps the interval history, so coverage stays full and burn alerts keep working across the edit. A changed measurement starts new interval series, and its windows fill from then on.
 - Window series carry `nines_revision`, the definition they were computed for. Alerts evaluate the current revision but do not carry it, so an alert keeps one identity in Alertmanager across edits and a firing alert stays firing.
 - **Routing.** Both alerts carry `service` (the SLO's service) and, when the SLO's error budget policy names one, `owner`, plus a `runbook_url` annotation from the policy's `runbookURL`. Route on `service` or `owner` in Alertmanager.
+- **Link to the SLO.** When the server has a public URL (`publicURL` in the Helm chart or the identity configuration), both alerts carry an `slo_url` annotation that opens the SLO's page, such as `https://nines.example.com/tenants/commerce/slos/checkout`. Show it in your Alertmanager templates next to `runbook_url`. It must be HTTPS, or HTTP on a loopback address for local development; otherwise the annotation is left out. Rules from `nines rules` and standalone operator resources have no portal page and no link.
 
 ## Which alerts page
 

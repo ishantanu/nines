@@ -37,7 +37,7 @@ func TestRenderSharesCompilerAndPreservesDomainVersion(t *testing.T) {
 	if e != nil || model.DefinitionDigest(native.Manifest()) != model.DefinitionDigest(d) {
 		t.Fatal(native, e)
 	}
-	rendered, e := PrometheusRule(d, "commerce", "team-commerce", "owner-uid", map[string]string{"prometheus": "primary"}, 1)
+	rendered, e := PrometheusRule(d, "commerce", "team-commerce", "owner-uid", "", map[string]string{"prometheus": "primary"}, 1)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -617,7 +617,7 @@ func TestOwnedUpdatesPreserveKubernetesMetadataAndOtherOwners(t *testing.T) {
 	api, f := newKube(t)
 	ctx := context.Background()
 	d := definition()
-	desired, e := PrometheusRule(d, "commerce", api.Namespace, "root-uid", nil, 1)
+	desired, e := PrometheusRule(d, "commerce", api.Namespace, "root-uid", "", nil, 1)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -630,7 +630,7 @@ func TestOwnedUpdatesPreserveKubernetesMetadataAndOtherOwners(t *testing.T) {
 	current.Metadata.Annotations["other-owner"] = "retain"
 	f.put(current)
 	d.Spec.Target = .998
-	next, e := PrometheusRule(d, "commerce", api.Namespace, "root-uid", nil, 2)
+	next, e := PrometheusRule(d, "commerce", api.Namespace, "root-uid", "", nil, 2)
 	if e != nil {
 		t.Fatal(e)
 	}

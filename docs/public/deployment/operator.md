@@ -124,6 +124,7 @@ tenants:
   - Mimir uses `kind: mimir`, its query URL and pinned `mimirOrgID` here, with ruler credentials and namespace configured only in the operator.
   - The operator rejects mismatched portal tenants, provider kinds or Mimir organizations.
   - A namespace cannot be shared by different portal tenants. `publisher` is a stable, administrator-chosen ownership identity; changing it is a destination change.
+  - When the server has a public URL, it records the SLO's portal page on the published resource (`nines.dev/portal-link`), and the operator adds it to the generated alerts as `slo_url`. The operator itself needs no public URL.
 - Grant the server a dedicated service account. The optional examples assume the server is named `nines` in namespace `nines`, and the operator manages `team-commerce`. Review and adjust those names first:
 
 ```sh

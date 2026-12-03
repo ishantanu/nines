@@ -17,6 +17,9 @@ const PortalRevision = "nines.dev/portal-revision"
 const PortalProvider = "nines.dev/portal-provider"
 const PortalOrg = "nines.dev/portal-org"
 const PortalDefinition = "nines.dev/portal-definition"
+
+// PortalLink is the published SLO's portal page, copied into alert annotations.
+const PortalLink = "nines.dev/portal-link"
 const Finalizer = "nines.dev/ruler-cleanup"
 
 type OwnerReference struct {

@@ -25,7 +25,7 @@ func TestOperatorLifecycleRoundTripAndRulePromotion(t *testing.T) {
 	}
 	for _, lifecycle := range []v1.SLOLifecycle{v1.LifecycleAspirational, v1.LifecycleCommitted} {
 		d.Spec.Lifecycle = lifecycle
-		rendered, err := PrometheusRule(d, "commerce", "team-commerce", "owner-uid", nil, 2)
+		rendered, err := PrometheusRule(d, "commerce", "team-commerce", "owner-uid", "", nil, 2)
 		if err != nil {
 			t.Fatal(err)
 		}

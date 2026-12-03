@@ -158,7 +158,7 @@ func operatorCommand(o *options) *cobra.Command {
 				if d.SLO == nil {
 					return fmt.Errorf("rules-only requires an SLO")
 				}
-				resource, e := operator.PrometheusRule(*d.SLO, *tenant, *namespace, "", nil, 1)
+				resource, e := operator.PrometheusRule(*d.SLO, *tenant, *namespace, "", "", nil, 1)
 				if e != nil {
 					return e
 				}
