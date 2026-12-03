@@ -23,7 +23,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-type Role = "owner" | "editor" | "agent" | "viewer";
+// alerts is for service accounts that only send alerts, such as Alertmanager.
+type Role = "owner" | "editor" | "agent" | "viewer" | "alerts";
 interface Member {
   userId: string;
   role: Role;
@@ -797,13 +798,21 @@ export function TeamAccess({ scope }: { scope: RequestScope }) {
                 >
                   {(draft.kind === "member"
                     ? ["viewer", "agent", "editor", "owner"]
-                    : ["viewer", "agent", "editor"]
+                    : draft.kind === "account"
+                      ? ["alerts", "viewer", "agent", "editor"]
+                      : ["viewer", "agent", "editor"]
                   ).map((r) => (
                     <option value={r} key={r}>
                       {r}
                     </option>
                   ))}
                 </NativeSelect>
+                {draft.role === "alerts" ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Sends alerts to <code>/api/burns/alerts</code> and nothing
+                    else: it cannot read or change this workspace.
+                  </p>
+                ) : null}
               </div>
               {draft.kind === "team" ? (
                 <fieldset>

@@ -34,6 +34,7 @@ tenants:
   - A token grants access only to the tenants that explicitly name it.
   - Sharing a credential across tenants intentionally expands that credential's access.
 - `owner` administers a tenant, `editor` edits resources, `viewer` reads, and `agent` works within the bounded proposal/tool surface.
+  - `alerts` is for alert senders such as Alertmanager: it may only send alerts to `/api/burns/alerts`, and cannot read or change the tenant. Grant it to a server token or a service account, never to a person.
   - Use service-account keys or narrow tenant keys for automation.
   - Projects and resource labels do not add another access-control boundary.
 - Native processes inherit the environment.
