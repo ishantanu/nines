@@ -223,8 +223,8 @@ func parse(b []byte, lookup func(string) string, identityEnabled bool) ([]Resolv
 			r.IntentModelKey = key
 		}
 		for _, a := range t.Access {
-			if a.Role != "owner" && a.Role != "editor" && a.Role != "agent" && a.Role != "viewer" {
-				return nil, fmt.Errorf("tenant %s role must be owner, editor, agent or viewer", t.ID)
+			if a.Role != "owner" && a.Role != "editor" && a.Role != "agent" && a.Role != "viewer" && a.Role != "alerts" {
+				return nil, fmt.Errorf("tenant %s role must be owner, editor, agent, viewer or alerts", t.ID)
 			}
 			token, err := secret(a.TokenEnv, true)
 			if err != nil {

@@ -39,9 +39,12 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          # Liveness and startup check the process; readiness also checks
+          # the databases, so an outage takes Nines out of service without
+          # restarting it.
           startupProbe:
             httpGet:
-              path: /healthz
+              path: /livez
               port: http
             periodSeconds: 2
             failureThreshold: 60
@@ -52,7 +55,7 @@ spec:
             periodSeconds: 10
           livenessProbe:
             httpGet:
-              path: /healthz
+              path: /livez
               port: http
             periodSeconds: 20
           resources:

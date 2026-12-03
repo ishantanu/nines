@@ -139,7 +139,8 @@ func TestRealMimirIndependentAlertLifecycle(t *testing.T) {
 				if policy == "" {
 					continue
 				}
-				if rule.Labels["nines_revision"] != "3" || rule.Labels["severity"] != policy {
+				// Alerts evaluate revision 3 without carrying it.
+				if rule.Labels["nines_revision"] != "" || !strings.Contains(rule.Query, `nines_revision="3"`) || rule.Labels["severity"] != policy {
 					t.Fatal("wrong alert revision or severity", rule.Labels)
 				}
 				out[policy] = rule

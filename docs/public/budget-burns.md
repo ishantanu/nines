@@ -50,7 +50,7 @@ How alerts are handled:
 - **Coverage gaps.** A burn no SLO alert fired for is marked as one of two gaps:
   - **No SLO covers this:** the page names no SLO, so Nines cannot measure the budget spent. The portal offers to define an SLO that would catch the next one.
   - **SLO didn't alert:** the page names SLOs (through `nines_slo` or `nines_journey`) whose burn alerts did not fire. The impact is measured; the SLO's target or alert thresholds are too loose to page before people do.
-- **Credentials.** Sending alerts needs a token with the editor role. Give each tool its own token, granted for exactly one tenant: then the tool needs no `X-Nines-Tenant` header, which Alertmanager cannot always set. Links must be http or https without embedded credentials, or they are dropped.
+- **Credentials.** Give each alert sender its own token with the `alerts` role, a server token or a service account created under **Access control**. That role can send alerts and nothing else, so a leaked Alertmanager credential cannot read the tenant or change its definitions. Editors and owners can also send alerts. Grant each token for exactly one tenant: then the tool needs no `X-Nines-Tenant` header, which Alertmanager cannot always set. Links must be http or https without embedded credentials, or they are dropped.
 
 ```yaml
 # alertmanager.yml
