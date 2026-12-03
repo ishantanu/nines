@@ -13,7 +13,7 @@ function html(slug = "", title = "Introduction") {
   <input id="docs-search" disabled><div id="docs-search-results" hidden><p role="status"></p><ul></ul></div></header>
   <details class="docs-mobile-nav"><summary>Browse documentation</summary><nav aria-label="Documentation chapters"><a href="${prefix}docs/">Introduction</a><a href="${prefix}docs/deployment/operator/">Operator</a></nav></details>
   <aside class="docs-sidebar"><nav aria-label="Documentation chapters"><a href="${prefix}docs/" aria-current="page">Introduction</a><a href="${prefix}docs/deployment/operator/">Operator</a><a href="${prefix}docs/measurements/">Measurements</a></nav></aside>
-  <main id="main" class="docs-main" tabindex="-1"><div><a data-markdown-link href="index.md">View Markdown</a><button data-copy-page hidden>Copy page</button></div><article id="doc-content"><h1>${title}</h1><h2 id="example">Example</h2>
+  <main id="main" class="docs-main" tabindex="-1"><div><a data-markdown-link href="index.md">View Markdown</a><button data-copy-page hidden>Copy page</button></div><article id="doc-content"><h1>${title}</h1><svg class="docs-icon" aria-hidden="true"></svg><h2 id="example">Example</h2>
   <a id="anchor" href="#example">Example</a><a id="external" href="https://example.com/">External</a><a id="download" download href="${prefix}docs/deployment/operator/">Download</a>
   <div class="docs-code-block"><button data-copy-code>Copy</button><pre>nines validate</pre></div></article></main>
   <aside class="docs-outline"><a href="#example">Example</a></aside></div></body></html>`;
@@ -305,14 +305,20 @@ it("offers the Markdown link if copying fails", async () => {
   expect(document.querySelector("a[data-markdown-link]")).not.toBeNull();
 });
 
-function packedChapter(slug: string, title: string) {
+// Packs a chapter as the build does: each class string stored once in classes.
+function packedChapter(slug: string, title: string, classes: string[]) {
   const doc = new DOMParser().parseFromString(html(slug, title), "text/html");
+  const pack = (fragment: string) =>
+    fragment.replace(/ class="([^"]*)"/g, (_, value: string) => {
+      if (!classes.includes(value)) classes.push(value);
+      return ` data-k="${classes.indexOf(value)}"`;
+    });
   return {
     slug,
     title,
     description: title + " guide",
-    main: doc.querySelector("#main")!.outerHTML,
-    outline: doc.querySelector(".docs-outline")!.outerHTML,
+    main: pack(doc.querySelector("#main")!.outerHTML),
+    outline: pack(doc.querySelector(".docs-outline")!.outerHTML),
   };
 }
 function enableChapterCache() {
@@ -324,17 +330,16 @@ function enableChapterCache() {
 it("warms chapter fragments after initial paint and direct clicks need no additional request", async () => {
   vi.useFakeTimers();
   try {
+    const classes: string[] = [];
+    const pages = [
+      packedChapter("deployment/operator", "Operator", classes),
+      packedChapter("measurements", "Measurements", classes),
+    ];
+    expect(classes).toContain("docs-outline");
     fetcher.mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          version: 1,
-          pages: [
-            packedChapter("deployment/operator", "Operator"),
-            packedChapter("measurements", "Measurements"),
-          ],
-        }),
-        { headers: { "Content-Type": "application/json" } },
-      ),
+      new Response(JSON.stringify({ version: 2, classes, pages }), {
+        headers: { "Content-Type": "application/json" },
+      }),
     );
     enableChapterCache();
     expect(fetcher).not.toHaveBeenCalled();
@@ -345,10 +350,38 @@ it("warms chapter fragments after initial paint and direct clicks need no additi
     click('.docs-sidebar a[href$="deployment/operator/"]');
     await settled();
     expect(document.querySelector("h1")?.textContent).toBe("Operator");
+    // Classes are restored from the shared table.
+    expect(document.querySelector(".docs-outline")).not.toBeNull();
+    expect(document.querySelector("svg.docs-icon")).not.toBeNull();
+    expect(document.querySelector("[data-k]")).toBeNull();
     click('.docs-sidebar a[href$="measurements/"]');
     await settled();
     expect(document.querySelector("h1")?.textContent).toBe("Measurements");
     expect(fetcher).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it("a cached chapter naming an unknown class is fetched instead", async () => {
+  vi.useFakeTimers();
+  try {
+    const page = packedChapter("deployment/operator", "Operator", []);
+    fetcher
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ version: 2, classes: [], pages: [page] }),
+          { headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(response("deployment/operator", "Operator"));
+    enableChapterCache();
+    await vi.advanceTimersByTimeAsync(250);
+    await settled();
+    click('.docs-sidebar a[href$="deployment/operator/"]');
+    await settled();
+    expect(document.querySelector("h1")?.textContent).toBe("Operator");
+    expect(document.querySelector(".docs-outline")).not.toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(2);
   } finally {
     vi.useRealTimers();
   }
