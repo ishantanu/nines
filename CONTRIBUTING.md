@@ -4,7 +4,7 @@ The current priority is a small, reproducible public MVP. Fix correctness, first
 
 ## Setup
 
-Use Go 1.27.4 or later, Node 24, npm, Python 3.9 or later and Docker when running integration tests. Install frontend dependencies with `npm ci --prefix web`, then `make ui build`. Go embeds `internal/httpapi/web`; finish the UI build before compiling Go. CI fails if the committed build differs from the source. Dependabot cannot run the build, so the **Rebuild portal for Dependabot** workflow rebuilds it on Dependabot's web dependency PRs, commits only `internal/httpapi/web` as `github-actions[bot]`, and starts CI again. Review that commit like the dependency change; Dependabot no longer rebases a PR once the bot has committed to it, so comment `@dependabot recreate` to refresh one. Run `go run ./cmd/server -demo` for isolated synthetic data.
+Use Go 1.27.4 or later, Node 24, npm, Python 3.9 or later and Docker when running integration tests. Install frontend dependencies with `npm ci --prefix web`, then `make ui build`. Go embeds `internal/httpapi/web`; finish the UI build before compiling Go. CI fails if the committed build differs from the source. Dependabot groups minor and patch updates into one pull request per ecosystem each week (`.github/dependabot.yml`); major versions arrive separately. It cannot run the build, so the **Rebuild portal for Dependabot** workflow rebuilds it on Dependabot's web dependency PRs, commits only `internal/httpapi/web` as `github-actions[bot]`, and starts CI again. Review that commit like the dependency change; Dependabot no longer rebases a PR once the bot has committed to it, so comment `@dependabot recreate` to refresh one. Run `go run ./cmd/server -demo` for isolated synthetic data.
 
 Docker builds use BuildKit cache mounts shared across the server, operator and Go fixtures. See [build cache and disk use](docs/public/deployment/docker-compose.md#build-cache-and-disk-use) for local retention settings; changing the Dockerfiles does not prune an existing builder.
 
@@ -70,6 +70,8 @@ Format Go with `golangci-lint fmt`. Run frontend tests and `npm run build --pref
 Use a least-privilege API key and an explicit tenant for connected CLI/MCP work. Never commit `.env`, API keys, private recordings, database exports or provider responses. Development screenshots and historical lab reports are not public release evidence. The [public source export](docs/public/release.md) uses an allowlist and a file/path scan.
 
 ## Pull requests
+
+Describe user-visible changes in a changelog fragment, `changes/<name>.md`, not in `CHANGELOG.md`: see [`changes/README.md`](changes/README.md). Separate files mean pull requests never conflict over the changelog; the release folds them in.
 
 CI runs once per pull request and again on `main` after merging. A pull request that changes only documentation (`docs/`, issue templates and Markdown at the repository root) runs lint, unit and contract tests and skips the integration jobs that start backends, clusters and browsers; `scripts/ci/changes.py` decides, and every other change runs everything.
 

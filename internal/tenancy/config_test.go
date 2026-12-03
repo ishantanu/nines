@@ -292,3 +292,27 @@ func TestGitOpsDeliveryIsOptionalValidatedAndKeepsTheTokenPrivate(t *testing.T) 
 		})
 	}
 }
+
+// Alert senders get their own role, granted to a server-owned token.
+func TestAlertsRoleForServerTokens(t *testing.T) {
+	config := func(role string) []byte {
+		return []byte(`tenants:
+  - id: alpha
+    name: Alpha
+    access:
+      - tokenEnv: ALERTMANAGER_TOKEN
+        role: ` + role + `
+    source:
+      kind: prometheus
+      url: http://prometheus.example:9090
+`)
+	}
+	lookup := func(string) string { return "alertmanager-token-0123456789abcdef" }
+	got, err := Parse(config("alerts"), lookup)
+	if err != nil || len(got) != 1 || got[0].Grants[0].Role != "alerts" {
+		t.Fatal(got, err)
+	}
+	if _, err = Parse(config("ingest"), lookup); err == nil || !strings.Contains(err.Error(), "alerts") {
+		t.Fatal("unknown role accepted", err)
+	}
+}

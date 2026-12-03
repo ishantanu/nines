@@ -63,6 +63,7 @@ git push origin v0.1.0-beta.1
 - Choose the next unused version; never move a published version tag.
   - Tag signing uses your local Git signing configuration.
   - If CI is still running when the tag is pushed, validation fails with an explanation; rerun the workflow after CI succeeds.
+- Before tagging, fold the changelog fragments into the release: `python3 scripts/release/changelog.py release vX.Y.Z` moves each `changes/*.md` entry into that version's sections of `CHANGELOG.md` and deletes the fragment. Review the result and commit it with the preparation PR.
 - Before tagging, update `deploy/kubernetes/deployment.yaml` and `deploy/operator/operator.yaml` to the new version's `ghcr.io/ishantanu/...` image tags, and `charts/nines/Chart.yaml` to the new `version` (without the `v`) and `appVersion`. Validation refuses a tag whose manifests or chart reference another version.
 - The workflow reuses the candidate builder to prepare Linux, macOS and Windows archives for amd64 and arm64.
   - Linux and macOS `.tar.gz` archives contain the CLI, server, MCP adapter and Kubernetes operator; Windows `.zip` archives contain the CLI, server and MCP adapter as `.exe` files. All include examples, docs and dependency licenses. `SHA256SUMS` covers all archives and `build.json`; the manifest identifies the exact version, commit and targets.
