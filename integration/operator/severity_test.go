@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,7 +19,6 @@ import (
 	"github.com/ishantanu/nines/internal/model"
 	"github.com/ishantanu/nines/internal/operator"
 	"github.com/ishantanu/nines/internal/rules"
-	"strings"
 )
 
 // The Prometheus branch consumes the actual ConfigMap selected by the upstream
