@@ -65,6 +65,7 @@ The first beta. The stable core is now covered by the [compatibility and depreca
 - A [support policy](docs/public/compatibility.md#supported-releases) states which releases receive bug and security fixes, and a new [upgrade guide](docs/public/upgrading.md) collects the steps and each release's upgrade notes in one place.
 - **Signed release archives.** Each archive, its SPDX SBOM and `SHA256SUMS` carry a keyless Cosign signature bundle (`.sigstore.json`) and GitHub build provenance; the [release notes](docs/public/release-notes.md) show how to verify them. Binaries are still not notarized.
 - Release drafts link to the documentation site instead of relative paths, the container quick starts name the **Set API token** step, and the release notes and SLO practices status match what shipped in alpha.4.
+- **Helm chart: GitOps, features, https and a Prometheus Operator preset.** `credentials.generate: false` with `credentials.existingSecret` makes GitOps renderers fail instead of generating a new encryption key on every sync. A `features` value sets `NINES_FEATURES`. An ingress defaults the public URL to https even without a TLS Secret (`ingress.plainHTTP` opts out). `examples/prometheus-operator.yaml` is a values file that ends with burn alerts deployed as `PrometheusRule` resources. Upgrades pass a values file instead of `--reuse-values`.
 
 ### Portal
 

@@ -36,6 +36,16 @@ credentials:
   # (12 to 72 bytes) and, when connections are enabled,
   # NINES_SOURCE_ENCRYPTION_KEY (base64 of 32 random bytes).
   existingSecret: ''
+  # Generating needs a renderer that can read the cluster (helm install or
+  # upgrade). Argo CD and other helm template renderers cannot, so every sync
+  # would generate a new encryption key and stored connection credentials
+  # could no longer be decrypted. For GitOps, set generate: false and name
+  # existingSecret; rendering then fails if it is missing.
+  generate: true
+
+# Experimental features to turn on (NINES_FEATURES): a comma-separated list
+# of feature IDs, such as burns,workflows, or all. Empty keeps the stable core.
+features: ''
 
 # Identity configuration (AUTH_CONFIG_FILE). The default signs in local
 # accounts: user admin, password from the credentials Secret, owner of tenant
@@ -94,9 +104,13 @@ ingress:
   className: ''
   annotations: {}
   host: ''
-  # Name of a TLS Secret for the host. Without it the portal is served over
-  # plain HTTP; use it only behind a TLS-terminating proxy.
+  # Name of a TLS Secret for the host. Leave it empty when a load balancer
+  # or cert-manager ends TLS in front of the ingress: the public URL is still
+  # https, so session cookies stay Secure and sign-in redirects use https.
   tlsSecretName: ''
+  # Serve the public URL over plain http. Only for a local cluster without
+  # TLS anywhere.
+  plainHTTP: false
 
 serviceAccount:
   # The server needs no Kubernetes API access, so its token is not mounted

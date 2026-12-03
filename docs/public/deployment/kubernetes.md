@@ -70,7 +70,20 @@ extraEnvFrom:
 ```
 
 - `auth.config` and `tenants.config` take the formats in [identity and tenants](identity-and-tenants.md). Keep credentials in Secrets, referenced through `extraEnvFrom`.
+- Turn on experimental features with `features`, such as `features: burns,workflows` or `all`. It sets `NINES_FEATURES`.
+- An ingress makes the public URL `https://HOST` even without `tlsSecretName`, for TLS ended by a load balancer or cert-manager in front of it, so session cookies stay Secure and sign-in redirects use https. Set `ingress.plainHTTP: true` only for a local cluster with no TLS anywhere.
 - To supply your own administrator password and encryption key instead of generated ones, set `credentials.existingSecret` to a Secret with `NINES_BOOTSTRAP_PASSWORD` and `NINES_SOURCE_ENCRYPTION_KEY`.
+
+### Argo CD and other GitOps tools
+
+The chart generates its credentials only when it can read the cluster, as `helm install` and `helm upgrade` can. Argo CD, Flux's `helm template` mode and similar renderers cannot: each sync would generate a new connection encryption key, and stored connection credentials could no longer be decrypted. For these tools:
+
+1. Create the Secret yourself, for example with Sealed Secrets or External Secrets, holding `NINES_BOOTSTRAP_PASSWORD` (12 to 72 bytes) and `NINES_SOURCE_ENCRYPTION_KEY` (`openssl rand -base64 32`).
+2. Set `credentials.existingSecret` to its name and `credentials.generate: false`. Rendering then fails instead of generating, if the Secret name is ever missing.
+
+### Burn alerts through Prometheus Operator
+
+[`examples/prometheus-operator.yaml`](https://github.com/ishantanu/nines/blob/main/charts/nines/examples/prometheus-operator.yaml) is a complete values file for a cluster with Prometheus Operator: the operator runs in the release namespace, the portal publishes reviewed SLOs to it, and each SLO's recording and burn-rate alert rules are deployed as `PrometheusRule` resources your Prometheus loads. Set the Prometheus URL, the label your Prometheus selects rules by, and the namespace, then install with `--values prometheus-operator.yaml`. Define an SLO in the portal and its alerts follow.
 - Pin an image by digest with `image.digest`. Released charts already do.
 - Export Nines' own traces, metrics and logs with `telemetry.otlpEndpoint`, such as `http://otel-collector.observability.svc:4318`, and optional `telemetry.resourceAttributes`. See [monitor Nines itself](monitoring.md).
 
@@ -100,8 +113,10 @@ operator:
 
 ```sh
 helm upgrade nines oci://ghcr.io/ishantanu/charts/nines --version NEW_VERSION \
-  --namespace nines --reuse-values
+  --namespace nines --values values.yaml
 ```
+
+- Keep your settings in a values file and pass it on every upgrade. `--reuse-values` reuses the previous release's values and skips defaults the new chart adds; if you rely on it, use `--reset-then-reuse-values` (Helm 3.14 or later) instead.
 
 - Back up the database and the `nines-credentials` Secret first. Rolling back the chart does not undo database schema changes.
 - `helm uninstall nines -n nines` keeps the CRDs, your custom resources and `nines-credentials`. Delete them yourself if you mean to remove Nines entirely.

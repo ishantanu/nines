@@ -44,7 +44,7 @@ The [upgrade guide](upgrading.md) has the steps for every upgrade and the notes 
 - **Existing SLOs keep `minCoverage: 1`.** Burn alerts for SLOs saved before beta.1 still need every interval measured, so a missed rule evaluation can delay a page; re-apply them without `minCoverage` to adopt the 0.8 default.
 - **One paging path.** Generated `NinesSLOBurnRate` alerts go through your Alertmanager. Nines' own alert webhook (`ALERT_WEBHOOK_URL`) feeds integrations and the ledger, not paging. See [the paging path](deployment/metrics-and-rules.md#which-alerts-page).
 - **Liveness checks the database.** The Helm chart and manifests use `/healthz`, which checks PostgreSQL, for liveness, so a database outage restarts Nines. A process-only liveness check is planned for beta.2.
-- **Helm and GitOps.** Renderers without cluster access, such as Argo CD, cannot keep the chart's generated credentials; set `credentials.existingSecret`.
+- **Helm and GitOps.** Renderers without cluster access, such as Argo CD, cannot keep the chart's generated credentials; set `credentials.existingSecret` and `credentials.generate: false`. See [Argo CD and other GitOps tools](deployment/kubernetes.md#argo-cd-and-other-gitops-tools).
 - **Single collector.** The chart runs one server replica; high-availability collection is planned before the release candidate.
 - **No native PagerDuty or incident.io intake.** Map their webhooks to the generic `signals` format; native intake is planned.
 
