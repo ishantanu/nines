@@ -8,6 +8,8 @@ type Principal struct {
 	Subject  string
 	Kind     string
 	Name     string
+	// Retired is set for a retired tenant: readable, refusing changes.
+	Retired bool
 }
 type principalKey struct{}
 

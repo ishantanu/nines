@@ -389,6 +389,8 @@ export interface Delivery {
 }
 export interface Workspace {
   mode: string;
+  /** A retired tenant stays readable and refuses changes. */
+  retired?: boolean;
   prometheusConfigured: boolean;
   journeysConfigured: boolean;
   tenant: { id: string; name: string };
@@ -409,6 +411,8 @@ export interface Tenant {
   id: string;
   name: string;
   role: Role;
+  /** A retired tenant stays readable and refuses changes. */
+  retired?: boolean;
 }
 export interface RequestScope {
   token: string;

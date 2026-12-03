@@ -84,6 +84,26 @@ func TestRouterMountsAndRetiresTenantsWhileServing(t *testing.T) {
 	if code := call("alpha-owner", "alpha", "POST", "/api/resources/apply", routerSLO); code != 200 {
 		t.Fatalf("retiring one tenant changed another: HTTP %d", code)
 	}
+	// The portal learns a tenant is retired from its tenant list and workspace.
+	read := func(token, tenant, path string) string {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("Authorization", "Bearer "+token)
+		if tenant != "" {
+			r.Header.Set("X-Nines-Tenant", tenant)
+		}
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, r)
+		return w.Body.String()
+	}
+	if body := read("beta-owner", "beta", "/api/workspace"); !strings.Contains(body, `"retired":true`) {
+		t.Fatalf("the workspace does not say it is retired: %s", body)
+	}
+	if body := read("beta-owner", "", "/api/tenants"); !strings.Contains(body, `"retired":true`) {
+		t.Fatalf("the tenant list does not say it is retired: %s", body)
+	}
+	if body := read("alpha-owner", "alpha", "/api/workspace"); strings.Contains(body, `"retired"`) {
+		t.Fatalf("a live tenant says it is retired: %s", body)
+	}
 	if err = router.Retire("gamma"); err == nil {
 		t.Fatal("retired a tenant that is not mounted")
 	}

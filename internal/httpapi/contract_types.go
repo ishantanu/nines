@@ -132,6 +132,8 @@ type WorkspaceInfo struct {
 	WorkflowsConfigured  bool                  `json:"workflowsConfigured"`
 	ReplayCaptureEnabled bool                  `json:"replayCaptureEnabled"`
 	Features             []string              `json:"features"`
+	// Retired is true for a retired tenant: readable, refusing changes.
+	Retired bool `json:"retired,omitempty"`
 }
 
 // WorkspaceConnection names a telemetry connection and its kind.
