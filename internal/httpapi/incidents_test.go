@@ -122,3 +122,36 @@ func TestIncidentAlertIntakeAcceptsAlertmanager(t *testing.T) {
 		}
 	}
 }
+
+// An alerts credential sends alerts and nothing else, so a leaked
+// Alertmanager token cannot read the tenant or change a definition.
+func TestAlertsRoleOnlySendsAlerts(t *testing.T) {
+	svc := service.New(store.NewMemory(), nil)
+	svc.IncidentsEnabled = true
+	grants := []tenancy.Grant{{Token: "alertmanager", Role: AlertsRole}}
+	h, err := NewMulti([]Workspace{{Features: features.All(), ID: "alpha", Name: "Alpha", Service: svc, Grants: grants}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(method, path, body string) int {
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer alertmanager")
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	if code := call("POST", "/api/burns/alerts", `{"signals":[{"source":"pagerduty","key":"P1","status":"firing","title":"Payments degraded"}]}`); code != 200 {
+		t.Fatal("alerts token could not send alerts", code)
+	}
+	for _, c := range []struct{ method, path, body string }{
+		{"GET", "/api/slos", ""},
+		{"GET", "/api/burns", ""},
+		{"POST", "/api/resources/apply", "apiVersion: nines.dev/v1beta1"},
+		{"POST", "/api/burns/x/links", "{}"},
+	} {
+		if code := call(c.method, c.path, c.body); code != 403 {
+			t.Errorf("alerts token reached %s %s: %d", c.method, c.path, code)
+		}
+	}
+}

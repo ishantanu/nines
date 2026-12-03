@@ -10,7 +10,7 @@ import {
   scopeFor,
   settle,
 } from "@/test-support/api";
-import { typeInto } from "@/test-support/fields";
+import { chooseOption, typeInto } from "@/test-support/fields";
 
 const ana = {
   id: "u-ana",
@@ -231,4 +231,29 @@ test("an owner creates a local user, edits one and removes access", async () => 
   await click(confirm);
   const removed = api.calls.find((c) => c.method === "DELETE");
   expect(removed?.path).toBe("/api/team-access/members/u-ana");
+});
+
+test("a service account can be limited to sending alerts", async () => {
+  const api = mockApi({
+    "GET /api/team-access": directory,
+    "GET /api/team-access/audit": audit,
+    "POST /api/team-access/accounts": { token: "wp_sa_synthetic" },
+  });
+  await view.render(<TeamAccess scope={scopeFor("owner")} />);
+  await tab("Service accounts");
+  await click(byText(view.host, "Create service account"));
+  await typeInto(field("access-id"), "alertmanager");
+  await typeInto(field("access-name"), "Alertmanager");
+  await chooseOption(document.getElementById("access-role")!, "alerts");
+  expect(document.body.textContent).toContain(
+    "Sends alerts to /api/burns/alerts and nothing else",
+  );
+  await act(async () => {
+    field("access-id").closest("form")!.requestSubmit();
+  });
+  await settle();
+  expect(api.calls.find((c) => c.method === "POST")?.body).toMatchObject({
+    id: "alertmanager",
+    role: "alerts",
+  });
 });
