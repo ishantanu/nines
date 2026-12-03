@@ -284,14 +284,21 @@ func (s *Service) advance(r *model.Record, at time.Time) {
 	r.Events = append(r.Events, events...)
 }
 func (s *Service) Evaluate(ctx context.Context, id string) error {
+	dataStatus := ""
 	err := s.Store.Update(ctx, id, func(r *model.Record) error {
 		if r.SLO.Retired() {
 			return model.Invalid("SLO is archived")
 		}
 		s.advance(r, s.recordEvaluationAt(*r, s.Now()))
+		if status, err := s.statusFromRecord(*r, time.Time{}); err == nil {
+			dataStatus = status.DataStatus
+		}
 		return nil
 	})
 	if err == nil {
+		if dataStatus != "" {
+			observability.SLOEvaluated(ctx, s.TenantID, dataStatus)
+		}
 		s.incidentAfterEvaluation(ctx, id)
 	}
 	return err
@@ -363,6 +370,13 @@ func (s *Service) Collect(ctx context.Context, id string, from, to time.Time) (c
 		}
 	} else {
 		points, err = collector.Collect(ctx, c, from, to)
+	}
+	if !blocked {
+		connection := c.Source
+		if connection == "" {
+			connection = "primary"
+		}
+		observability.ProviderQuery(ctx, s.TenantID, connection, err)
 	}
 	health := v1.CollectionHealth{SourceDigest: sourceDigest, SourceFrom: from, SourceTo: to, State: "succeeded", AttemptedAt: attempted, CompletedAt: s.Now().UTC(), From: from, To: to, Source: c.Source, SLORevision: model.ConfigRevision(c), Points: len(points) + len(windows)}
 	if c.ProviderWindow != nil {
