@@ -19,11 +19,18 @@ docker run -d --name "$name" --memory 768m --cpus 2 \
  --env POSTGRES_USER=nines_collector --env POSTGRES_DB=nines_collector \
  --tmpfs /var/lib/postgresql/data:rw,size=512m \
  'postgres:17-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193' >/dev/null
-for attempt in $(seq 1 60); do
- if docker exec "$name" pg_isready -U nines_collector >/dev/null 2>&1; then break; fi
+# Check over TCP: during initialisation the image runs a temporary server on
+# the Unix socket only, then restarts, so a socket check can pass too early.
+ready=0
+for attempt in $(seq 1 120); do
+ if docker exec "$name" pg_isready -h 127.0.0.1 -U nines_collector >/dev/null 2>&1; then ready=1; break; fi
  sleep 1
 done
-docker exec "$name" pg_isready -U nines_collector >/dev/null
+if [ "$ready" -ne 1 ]; then
+ printf 'PostgreSQL did not accept connections within 120 seconds. Container log:\n' >&2
+ docker logs --tail 50 "$name" >&2 || true
+ exit 1
+fi
 port=$(docker inspect --format '{{(index (index .NetworkSettings.Ports "5432/tcp") 0).HostPort}}' "$name")
 export TEST_DATABASE_URL
 TEST_DATABASE_URL="postgres://nines_collector:$POSTGRES_PASSWORD@127.0.0.1:$port/nines_collector?sslmode=disable"
