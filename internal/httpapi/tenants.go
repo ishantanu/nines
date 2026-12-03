@@ -424,6 +424,17 @@ func NewRouter(workspaces []Workspace, log *slog.Logger, identities ...*identity
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		// Static assets are shared code, without tenant data. Health is independent
 		// of tenant selection and never returns tenant IDs or provider details.
+		// Liveness is the process only: a database outage must make the
+		// server unready, not get it restarted over and over.
+		if r.URL.Path == "/livez" {
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				w.Header().Set("Allow", "GET, HEAD")
+				write(w, 405, map[string]string{"error": "method not allowed"})
+				return
+			}
+			write(w, 200, map[string]string{"status": "ok"})
+			return
+		}
 		if r.URL.Path == "/healthz" {
 			if r.Method != http.MethodGet && r.Method != http.MethodHead {
 				w.Header().Set("Allow", "GET, HEAD")

@@ -241,7 +241,10 @@ func TestRealOperatorControllerConformance(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, rule := range file.Groups[0].Rules {
-		if (rule.Alert != "" || rule.Record == model.RuleOutputMetric) && rule.Labels["nines_revision"] != "2" {
+		if rule.Alert != "" && (rule.Labels["nines_revision"] != "" || !strings.Contains(rule.Expr, `nines_revision="2"`)) {
+			t.Fatal("stale generation in compiled rules")
+		}
+		if rule.Record == model.RuleOutputMetric && rule.Labels["nines_revision"] != "2" {
 			t.Fatal("stale generation in compiled rules")
 		}
 	}

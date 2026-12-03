@@ -72,7 +72,12 @@ func TestPortalPublicationReviewOwnershipAndRevisionMapping(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, rule := range file.Groups[0].Rules {
-		if (rule.Record == model.RuleOutputMetric || rule.Alert != "") && rule.Labels["nines_revision"] != "7" {
+		// Markers name the revision; alerts evaluate it but keep one
+		// identity across edits.
+		if rule.Record == model.RuleOutputMetric && rule.Labels["nines_revision"] != "7" {
+			t.Fatal("wrong provider revision", rule)
+		}
+		if rule.Alert != "" && (rule.Labels["nines_revision"] != "" || !strings.Contains(rule.Expr, `nines_revision="7"`)) {
 			t.Fatal("wrong provider revision", rule)
 		}
 	}
@@ -330,6 +335,10 @@ func TestPortalPublisherAcceptsSameNameMeasurementEdit(t *testing.T) {
 		// series and alerts by the revision.
 		if strings.HasSuffix(rule.Record, ":interval") {
 			if rule.Labels["nines_measurement_key"] != rules.MeasurementKey(s) {
+				t.Fatal("old external evidence selected", rule)
+			}
+		} else if rule.Alert != "" {
+			if !strings.Contains(rule.Expr, `nines_revision="8"`) {
 				t.Fatal("old external evidence selected", rule)
 			}
 		} else if rule.Labels["nines_revision"] != "8" {
