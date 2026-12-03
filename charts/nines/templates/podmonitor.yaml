@@ -1,0 +1,23 @@
+{{- if and .Values.telemetry.prometheus.enabled .Values.telemetry.prometheus.podMonitor }}
+# Scrapes Nines' own metrics from the server and operator pods.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "nines.fullname" . }}
+  labels:
+    {{- include "nines.labels" . | nindent 4 }}
+    {{- with .Values.telemetry.prometheus.podMonitorLabels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [nines, nines-operator]
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+{{- end }}

@@ -32,7 +32,9 @@ import (
 
 type Runtime struct {
 	Logger *slog.Logger
-	stop   []func(context.Context) error
+	// MetricsAddress is where /metrics listens, when Prometheus is enabled.
+	MetricsAddress string
+	stop           []func(context.Context) error
 }
 
 func (r *Runtime) Shutdown(ctx context.Context) error {
@@ -43,7 +45,9 @@ func (r *Runtime) Shutdown(ctx context.Context) error {
 	return err
 }
 func signalEnabled(signal string) (bool, error) {
-	exporter := os.Getenv("OTEL_" + signal + "_EXPORTER")
+	return signalEnabledWith(signal, os.Getenv("OTEL_"+signal+"_EXPORTER"))
+}
+func signalEnabledWith(signal, exporter string) (bool, error) {
 	if exporter != "" && exporter != "otlp" && exporter != "none" {
 		return false, fmt.Errorf("OTEL_%s_EXPORTER must be otlp or none", signal)
 	}
@@ -107,12 +111,16 @@ func Setup(ctx context.Context, out io.Writer) (r *Runtime, err error) {
 		}
 	}
 	enabled := map[string]bool{}
+	prom := false
 	if !disabled {
-		for _, signal := range []string{"TRACES", "METRICS", "LOGS"} {
+		for _, signal := range []string{"TRACES", "LOGS"} {
 			enabled[signal], err = signalEnabled(signal)
 			if err != nil {
 				return r, err
 			}
+		}
+		if enabled["METRICS"], prom, err = metricExporters(); err != nil {
+			return r, err
 		}
 	}
 	var handlers []slog.Handler
@@ -140,12 +148,24 @@ func Setup(ctx context.Context, out io.Writer) (r *Runtime, err error) {
 		r.stop = append(r.stop, tp.Shutdown)
 		otel.SetTracerProvider(tp)
 	}
-	if enabled["METRICS"] {
-		exporter, e := otlpmetrichttp.New(ctx)
-		if e != nil {
-			return r, fmt.Errorf("initialize OTLP metrics exporter")
+	if enabled["METRICS"] || prom {
+		options := []sdkmetric.Option{sdkmetric.WithCardinalityLimit(2000), sdkmetric.WithResource(res)}
+		if enabled["METRICS"] {
+			exporter, e := otlpmetrichttp.New(ctx)
+			if e != nil {
+				return r, fmt.Errorf("initialize OTLP metrics exporter")
+			}
+			options = append(options, sdkmetric.WithReader(sdkmetric.NewPeriodicReader(exporter)))
 		}
-		mp := sdkmetric.NewMeterProvider(sdkmetric.WithCardinalityLimit(2000), sdkmetric.WithResource(res), sdkmetric.WithReader(sdkmetric.NewPeriodicReader(exporter)))
+		if prom {
+			reader, address, e := servePrometheus(r)
+			if e != nil {
+				return r, e
+			}
+			r.MetricsAddress = address
+			options = append(options, sdkmetric.WithReader(reader))
+		}
+		mp := sdkmetric.NewMeterProvider(options...)
 		r.stop = append(r.stop, mp.Shutdown)
 		otel.SetMeterProvider(mp)
 		meter := mp.Meter(scope)
@@ -179,7 +199,7 @@ func Setup(ctx context.Context, out io.Writer) (r *Runtime, err error) {
 	// SDK failures stay on stderr and out of the exporter to avoid recursion.
 	fallback := slog.New(&logHandler{handlers: []slog.Handler{consoleHandler(os.Stderr, res)}})
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(error) { fallback.Error("OpenTelemetry export failed") }))
-	r.Logger.Info("observability configured", "traces.enabled", enabled["TRACES"], "metrics.enabled", enabled["METRICS"], "logs.enabled", enabled["LOGS"])
+	r.Logger.Info("observability configured", "traces.enabled", enabled["TRACES"], "metrics.enabled", enabled["METRICS"] || prom, "logs.enabled", enabled["LOGS"], "prometheus.address", r.MetricsAddress)
 	return r, nil
 }
 

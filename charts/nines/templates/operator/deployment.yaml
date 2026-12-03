@@ -46,6 +46,7 @@ spec:
           ports:
             - name: health
               containerPort: 8081
+            {{- include "nines.metricsPort" . | nindent 12 }}
           readinessProbe:
             httpGet:
               path: /readyz
