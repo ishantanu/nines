@@ -66,6 +66,8 @@ type tenantDescriptor struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Role string `json:"role"`
+	// Retired tenants are listed so their members can still read them.
+	Retired bool `json:"retired,omitempty"`
 }
 type mountedTenant struct {
 	workspace Workspace
@@ -536,7 +538,7 @@ func NewRouter(workspaces []Workspace, log *slog.Logger, identities ...*identity
 			for id, role := range grants {
 				// A grant can name a tenant this process has not mounted yet.
 				if t, ok := mounted[id]; ok {
-					out = append(out, tenantDescriptor{id, t.workspace.Name, role})
+					out = append(out, tenantDescriptor{id, t.workspace.Name, role, t.retired})
 				}
 			}
 			sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
@@ -595,7 +597,7 @@ func NewRouter(workspaces []Workspace, log *slog.Logger, identities ...*identity
 			return
 		}
 		observability.Tenant(r.Context(), id)
-		principal := tenancy.Principal{TenantID: id, Role: role, Subject: actor.ID, Kind: actor.Kind, Name: actor.Name}
+		principal := tenancy.Principal{TenantID: id, Role: role, Subject: actor.ID, Kind: actor.Kind, Name: actor.Name, Retired: mounted[id].retired}
 		w.Header().Set(tenancy.Header, id)
 		request := r.WithContext(tenancy.WithPrincipal(r.Context(), principal))
 		handler := mounted[id].handler

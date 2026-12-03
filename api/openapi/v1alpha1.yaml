@@ -12784,6 +12784,9 @@ components:
           type: boolean
         replayCaptureEnabled:
           type: boolean
+        retired:
+          description: True for a retired tenant, which stays readable and refuses changes.
+          type: boolean
         role:
           type: string
         source:

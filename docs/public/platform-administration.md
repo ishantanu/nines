@@ -61,7 +61,7 @@ Create a tenant for a new team without editing the tenants file or restarting th
 - The tenant is ready at once: its owner can sign in, add telemetry connections, invite people and create SLOs. Every server process serves it within 10 seconds, including separate collector processes.
 - Each tenant has its own database schema, rules, collection and background work. Nothing is shared with other tenants.
 - **Rename** changes the display name. The ID stays the same.
-- **Retire** stops collection and alerting and makes the tenant read-only. People keep read access and its data is kept.
+- **Retire** stops collection and alerting and makes the tenant read-only. People keep read access and its data is kept. Its members see a banner saying it is retired, and the portal offers them no changes, whatever their role.
 - **Delete** is available once a tenant is retired. Type its ID to confirm. It permanently deletes the tenant's SLOs, measurements, history, members, teams and access keys, and its sessions and keys stop working at once. If deletion is interrupted, the tenant shows **Deletion incomplete**; select **Finish deleting** to resume.
 - Tenants from server configuration are marked **Configured** and are changed there. The ID `default` is reserved for the server's base tenant.
 - Every change is refused if someone changed the tenant first, and is recorded in [audit history](#audit-history).

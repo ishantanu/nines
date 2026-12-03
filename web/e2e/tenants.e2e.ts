@@ -46,34 +46,25 @@ test("a platform administrator runs a tenant's lifecycle from the console", asyn
   await person.getByRole("button", { name: "Sign in" }).click();
   await expect(person).toHaveURL(/\/tenants\/acme\//);
 
-  // Retiring makes the tenant read-only: the owner's change is refused.
+  // Retiring makes the tenant read-only.
   await page.getByRole("button", { name: "Retire Acme" }).click();
   await page.locator("#tenant-reason").fill("Acme left");
   await dialogSubmit(page);
   await expect(
     page.getByRole("row", { name: /Acme/ }).getByText("Retired"),
   ).toBeVisible();
+  // The owner's portal says so and offers no edits; the server refuses
+  // changes on its own (internal/httpapi/router_test.go).
   await person.goto("/tenants/acme/slos");
-  await person
-    .getByRole("button", { name: "Define objective" })
-    .first()
-    .click();
-  const dialog = person.getByRole("dialog");
-  await dialog.getByRole("tab", { name: "YAML" }).click();
-  await dialog.getByLabel("ServiceLevelObjective manifest (YAML)")
-    .fill(`apiVersion: nines.dev/v1beta1
-kind: ServiceLevelObjective
-metadata: {name: acme-api, project: acme}
-spec:
-  displayName: Acme API
-  service: api
-  target: 0.99
-  queries:
-    good: sum(increase(acme_requests_total{code="200"}[1m]))
-    total: sum(increase(acme_requests_total[1m]))
-`);
-  await dialog.getByRole("button", { name: "Validate and plan" }).click();
-  await expect(dialog.getByText(/retired and read-only/)).toBeVisible();
+  await expect(
+    person.getByText("This tenant is retired and read-only"),
+  ).toBeVisible();
+  await expect(
+    person.getByRole("heading", { name: "Service level objectives" }),
+  ).toBeVisible();
+  await expect(
+    person.getByRole("button", { name: "Define objective" }),
+  ).toHaveCount(0);
   await fresh.close();
 
   // Deleting needs the tenant's ID typed exactly.

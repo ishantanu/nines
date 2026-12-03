@@ -1,4 +1,5 @@
 import { Theme } from "@astryxdesign/core/theme";
+import { Banner } from "@/components/ui/banner";
 import {
   SideNav,
   SideNavHeading,
@@ -395,7 +396,8 @@ export default function App() {
     const scope = createTenantSession(
       token,
       id,
-      tenant.role,
+      // A retired tenant is read-only for everyone, so nothing offers edits.
+      tenant.retired ? "viewer" : tenant.role,
       token ? undefined : auth?.csrfToken,
     );
     active.current = scope;
@@ -479,7 +481,7 @@ export default function App() {
         const scope = createTenantSession(
           token,
           tenant.id,
-          tenant.role,
+          tenant.retired ? "viewer" : tenant.role,
           token ? undefined : info.csrfToken,
         );
         active.current = scope;
@@ -1167,6 +1169,15 @@ function TenantWorkspace({
             tabIndex={-1}
             className="workspace-main outline-none"
           >
+            {data?.workspace.retired ? (
+              <div className="mb-4">
+                <Banner
+                  status="warning"
+                  title="This tenant is retired and read-only"
+                  description="You can read its SLOs, journeys and history. A platform administrator can delete it."
+                />
+              </div>
+            ) : null}
             {nativeState.status !== "idle" ? (
               <div
                 data-replay-block

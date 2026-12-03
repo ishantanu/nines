@@ -88,9 +88,9 @@ func newSingle(s *service.Service, log *slog.Logger, workflows *workflow.Service
 		if s.Demo {
 			mode = "demo"
 		}
-		role := "owner"
+		role, retired := "owner", false
 		if p, ok := tenancy.FromContext(r.Context()); ok {
-			role = p.Role
+			role, retired = p.Role, p.Retired
 		}
 		count := 0
 		connections := []WorkspaceConnection{}
@@ -128,6 +128,7 @@ func newSingle(s *service.Service, log *slog.Logger, workflows *workflow.Service
 			Role:   role, WorkflowsConfigured: workflows != nil && workspace.Features.Enabled("workflows"),
 			ReplayCaptureEnabled: workspace.Replays != nil && !workspace.Replays.Privacy.Disabled && workspace.Features.Enabled("session-replay"),
 			Features:             workspace.Features.List(),
+			Retired:              retired,
 		})
 	})
 	api.HandleFunc("GET /api/visual-evaluations/capabilities", a.visualCapabilities)
