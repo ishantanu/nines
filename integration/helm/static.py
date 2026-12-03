@@ -72,6 +72,17 @@ CONFIGURATIONS = {
         "--set",
         "image.digest=sha256:" + "a" * 64,
     ],
+    "prometheus metrics": BASE
+    + [
+        "--set",
+        "telemetry.prometheus.enabled=true",
+        "--set",
+        "telemetry.prometheus.podMonitor=true",
+        "--set",
+        "telemetry.otlpEndpoint=http://collector:4318",
+        "--set",
+        "operator.enabled=true",
+    ],
 }
 REFUSED = {
     "no database": [],
@@ -85,6 +96,13 @@ REFUSED = {
     "malformed features": BASE + ["--set", "features=Burns!"],
     "resource attribute with a separator": BASE
     + ["--set", "telemetry.resourceAttributes.team=a,b"],
+    "metrics on the API port": BASE
+    + [
+        "--set",
+        "telemetry.prometheus.enabled=true",
+        "--set",
+        "telemetry.prometheus.port=8080",
+    ],
 }
 
 
@@ -152,6 +170,31 @@ def main():
             or env["NINES_PUBLIC_URL"] != "http://nines.localhost"
         ):
             failures.append(f"{name}: features or plain http public URL not rendered")
+        metrics = name in ("prometheus metrics", "prometheus operator preset")
+        for doc in docs:
+            if doc["kind"] != "Deployment":
+                continue
+            container = doc["spec"]["template"]["spec"]["containers"][0]
+            ports = {p["name"]: p["containerPort"] for p in container.get("ports", [])}
+            values = {e["name"]: e.get("value") for e in container.get("env", [])}
+            if metrics != (ports.get("metrics") == 9464) or metrics != (
+                values.get("OTEL_METRICS_EXPORTER") in ("prometheus", "otlp,prometheus")
+                and values.get("OTEL_EXPORTER_PROMETHEUS_HOST") == "0.0.0.0"
+            ):
+                failures.append(
+                    f"{name}: {doc['metadata']['name']} must serve /metrics only when enabled"
+                )
+        monitors = [d for d in docs if d["kind"] == "PodMonitor"]
+        if metrics != bool(monitors):
+            failures.append(f"{name}: a PodMonitor must exist only when asked for")
+        if (
+            name == "prometheus operator preset"
+            and monitors[0]["metadata"]["labels"].get("release")
+            != "kube-prometheus-stack"
+        ):
+            failures.append(
+                f"{name}: the PodMonitor must carry the labels Prometheus selects by"
+            )
         for doc in docs:
             if doc["kind"] == "Secret" and "stringData" in doc:
                 failures.append(f"{name}: secrets must not be rendered from values")

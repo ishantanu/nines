@@ -77,6 +77,23 @@ http://127.0.0.1:8080
 - name: OTEL_EXPORTER_OTLP_ENDPOINT
   value: {{ . | quote }}
 {{- end }}
+{{- with $root.Values.telemetry.prometheus }}
+{{- if .enabled }}
+- name: OTEL_METRICS_EXPORTER
+  value: {{ ternary "otlp,prometheus" "prometheus" (ne $root.Values.telemetry.otlpEndpoint "") | quote }}
+- name: OTEL_EXPORTER_PROMETHEUS_HOST
+  value: "0.0.0.0"
+- name: OTEL_EXPORTER_PROMETHEUS_PORT
+  value: {{ .port | quote }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{- define "nines.metricsPort" -}}
+{{- if .Values.telemetry.prometheus.enabled }}
+- name: metrics
+  containerPort: {{ .Values.telemetry.prometheus.port }}
+{{- end }}
 {{- end -}}
 
 {{- define "nines.resourceAttributes" -}}

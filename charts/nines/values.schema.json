@@ -309,6 +309,35 @@
           "propertyNames": {
             "pattern": "^[A-Za-z0-9_.-]+$"
           }
+        },
+        "prometheus": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 65535,
+              "not": {
+                "enum": [
+                  8080,
+                  8081
+                ]
+              }
+            },
+            "podMonitor": {
+              "type": "boolean"
+            },
+            "podMonitorLabels": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },

@@ -90,6 +90,15 @@ telemetry:
   otlpEndpoint: ''
   # Extra resource attributes, such as deployment.environment.name: production.
   resourceAttributes: {}
+  # Serve Nines' own metrics for Prometheus to scrape, at :9464/metrics on the
+  # server and operator pods (port name: metrics). Works with otlpEndpoint.
+  prometheus:
+    enabled: false
+    port: 9464
+    # Create a Prometheus Operator PodMonitor for the server and operator,
+    # with the labels your Prometheus selects PodMonitors by.
+    podMonitor: false
+    podMonitorLabels: {}
 
 # Extra environment for the server, such as provider credentials from Secrets.
 extraEnv: []

@@ -16,6 +16,21 @@ OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production
 - Service names are `nines-server` and `nines-operator`; override with `OTEL_SERVICE_NAME`.
 - Exported data never contains credentials, query tokens, request bodies, SLO queries or provider secrets. Errors are reported as a class, such as `network` or `timeout`, not their text.
 
+## Scrape with Prometheus
+
+Nines can serve its own metrics for Prometheus instead of, or as well as, sending them over OTLP:
+
+```sh
+OTEL_METRICS_EXPORTER=prometheus        # or otlp,prometheus to keep OTLP
+OTEL_EXPORTER_PROMETHEUS_HOST=0.0.0.0   # default localhost
+OTEL_EXPORTER_PROMETHEUS_PORT=9464      # default 9464
+```
+
+- Metrics are served at `/metrics` on that port, separate from the API port, because they carry tenant names. Keep the port off the public network.
+- A port that is taken stops startup, so a misconfiguration is not silent.
+- Names follow the OpenTelemetry to Prometheus conventions: dots become underscores, and the unit and `_total` are added, so `http.server.request.duration` is `http_server_request_duration_seconds` and `nines.tenant` is the label `nines_tenant`. Resource attributes, such as `service.name`, are on `target_info`.
+- With the [Helm chart](kubernetes.md#install-with-helm), set `telemetry.prometheus.enabled: true`. The server and operator pods then expose a `metrics` port. `telemetry.prometheus.podMonitor: true` creates a Prometheus Operator `PodMonitor` for both; set `telemetry.prometheus.podMonitorLabels` to the labels your Prometheus selects PodMonitors by. The [Prometheus Operator preset](kubernetes.md#burn-alerts-through-prometheus-operator) turns all of this on.
+
 ## What it reports
 
 | Signal | Name | Labels | Shows |

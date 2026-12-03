@@ -39,3 +39,13 @@ operator:
       prometheusLabels:
         release: kube-prometheus-stack
   publishFromPortal: true
+
+# Nines' own metrics, scraped by the same Prometheus. Alert on them with the
+# rules in https://ishantanu.github.io/nines/docs/deployment/monitoring/
+telemetry:
+  prometheus:
+    enabled: true
+    podMonitor: true
+    # The podMonitorSelector labels of your Prometheus resource.
+    podMonitorLabels:
+      release: kube-prometheus-stack

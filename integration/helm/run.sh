@@ -69,6 +69,10 @@ operator:
     repository: nines-operator
     tag: $tag
     pullPolicy: Never
+telemetry:
+  prometheus:
+    enabled: true
+    podMonitor: true
 EOF
 install() {
   "$helm" upgrade --install nines "$root/charts/nines" --namespace nines --values "$values" --wait --timeout 5m >/dev/null
@@ -130,6 +134,22 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 [ "$reconciled" = true ] || { echo 'The operator did not create a PrometheusRule'; exit 1; }
+
+echo 'Nines serves its own metrics for Prometheus'
+kubectl -n nines get podmonitor nines >/dev/null
+metrics_port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+for deployment in nines nines-operator; do
+  kubectl -n nines port-forward "deployment/$deployment" "$metrics_port:9464" >/dev/null 2>&1 &
+  metrics_forward=$!
+  scraped=false
+  for _ in $(seq 1 30); do
+    if curl --fail --silent "http://127.0.0.1:$metrics_port/metrics" | grep -q '^target_info{'; then scraped=true; break; fi
+    sleep 1
+  done
+  kill "$metrics_forward" 2>/dev/null || true
+  wait "$metrics_forward" 2>/dev/null || true
+  [ "$scraped" = true ] || { echo "$deployment did not serve /metrics"; exit 1; }
+done
 
 echo 'Uninstalling keeps CRDs, custom resources and credentials'
 "$helm" uninstall nines --namespace nines --wait >/dev/null

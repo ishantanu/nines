@@ -83,9 +83,9 @@ The chart generates its credentials only when it can read the cluster, as `helm 
 
 ### Burn alerts through Prometheus Operator
 
-[`examples/prometheus-operator.yaml`](https://github.com/ishantanu/nines/blob/main/charts/nines/examples/prometheus-operator.yaml) is a complete values file for a cluster with Prometheus Operator: the operator runs in the release namespace, the portal publishes reviewed SLOs to it, and each SLO's recording and burn-rate alert rules are deployed as `PrometheusRule` resources your Prometheus loads. Set the Prometheus URL, the label your Prometheus selects rules by, and the namespace, then install with `--values prometheus-operator.yaml`. Define an SLO in the portal and its alerts follow.
+[`examples/prometheus-operator.yaml`](https://github.com/ishantanu/nines/blob/main/charts/nines/examples/prometheus-operator.yaml) is a complete values file for a cluster with Prometheus Operator: the operator runs in the release namespace, the portal publishes reviewed SLOs to it, and each SLO's recording and burn-rate alert rules are deployed as `PrometheusRule` resources your Prometheus loads. Set the Prometheus URL, the label your Prometheus selects rules by, and the namespace, then install with `--values prometheus-operator.yaml`. Define an SLO in the portal and its alerts follow. The preset also has the same Prometheus scrape Nines' own metrics through a `PodMonitor`.
 - Pin an image by digest with `image.digest`. Released charts already do.
-- Export Nines' own traces, metrics and logs with `telemetry.otlpEndpoint`, such as `http://otel-collector.observability.svc:4318`, and optional `telemetry.resourceAttributes`. See [monitor Nines itself](monitoring.md).
+- Export Nines' own traces, metrics and logs with `telemetry.otlpEndpoint`, such as `http://otel-collector.observability.svc:4318`, and optional `telemetry.resourceAttributes`. To scrape metrics with Prometheus instead, set `telemetry.prometheus.enabled` and, with Prometheus Operator, `telemetry.prometheus.podMonitor`. See [monitor Nines itself](monitoring.md).
 
 ### The operator
 
