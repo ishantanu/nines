@@ -48,6 +48,23 @@ CONFIGURATIONS = {
         "--set",
         "telemetry.resourceAttributes.team=sre",
     ],
+    "ingress behind a TLS load balancer": BASE
+    + ["--set", "ingress.enabled=true", "--set", "ingress.host=nines.example.com"],
+    "prometheus operator preset": [
+        "--values",
+        str(CHART / "examples" / "prometheus-operator.yaml"),
+    ],
+    "features and plain http ingress": BASE
+    + [
+        "--set",
+        "features=burns\\,workflows",
+        "--set",
+        "ingress.enabled=true",
+        "--set",
+        "ingress.host=nines.localhost",
+        "--set",
+        "ingress.plainHTTP=true",
+    ],
     "own credentials and digest": BASE
     + [
         "--set",
@@ -63,6 +80,9 @@ REFUSED = {
     "unknown source kind": BASE + ["--set", "operator.sources.primary.kind=thanos"],
     "telemetry endpoint with credentials": BASE
     + ["--set", "telemetry.otlpEndpoint=http://user:pass@collector:4318"],
+    "credentials not generated and none named": BASE
+    + ["--set", "credentials.generate=false"],
+    "malformed features": BASE + ["--set", "features=Burns!"],
     "resource attribute with a separator": BASE
     + ["--set", "telemetry.resourceAttributes.team=a,b"],
 }
@@ -116,11 +136,22 @@ def main():
             )
         if pod["securityContext"].get("runAsNonRoot") is not True:
             failures.append(f"{name}: the server must not run as root")
-        publishing = "operator publishing" == name
+        publishing = name in ("operator publishing", "prometheus operator preset")
         if pod["automountServiceAccountToken"] is not publishing:
             failures.append(
                 f"{name}: the server token must be mounted only for operator publishing"
             )
+        env = {e["name"]: e.get("value") for e in pod["containers"][0]["env"]}
+        if (
+            name == "ingress with TLS"
+            and env["NINES_PUBLIC_URL"] != "https://nines.example.com"
+        ):
+            failures.append(f"{name}: an ingress must default to an https public URL")
+        if name == "features and plain http ingress" and (
+            env.get("NINES_FEATURES") != "burns,workflows"
+            or env["NINES_PUBLIC_URL"] != "http://nines.localhost"
+        ):
+            failures.append(f"{name}: features or plain http public URL not rendered")
         for doc in docs:
             if doc["kind"] == "Secret" and "stringData" in doc:
                 failures.append(f"{name}: secrets must not be rendered from values")

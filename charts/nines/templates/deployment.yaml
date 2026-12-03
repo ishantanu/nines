@@ -63,6 +63,10 @@ spec:
                   key: NINES_BOOTSTRAP_PASSWORD
                   # Only local accounts with a bootstrap user need it.
                   optional: {{ ne .Values.credentials.existingSecret "" }}
+            {{- with .Values.features }}
+            - name: NINES_FEATURES
+              value: {{ . | quote }}
+            {{- end }}
             {{- if .Values.auth.config }}
             - name: AUTH_CONFIG_FILE
               value: /etc/nines/auth.yaml

@@ -55,7 +55,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if .Values.publicURL -}}
 {{- .Values.publicURL | trimSuffix "/" -}}
 {{- else if .Values.ingress.enabled -}}
-{{- printf "%s://%s" (ternary "https" "http" (ne .Values.ingress.tlsSecretName "")) .Values.ingress.host -}}
+{{- printf "%s://%s" (ternary "http" "https" .Values.ingress.plainHTTP) .Values.ingress.host -}}
 {{- else -}}
 http://127.0.0.1:8080
 {{- end -}}

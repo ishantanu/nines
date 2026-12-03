@@ -1,0 +1,41 @@
+# Nines with Prometheus Operator: SLOs saved in the portal become burn-rate
+# alerts in your Prometheus, deployed by the Nines operator as
+# PrometheusRule resources. Install into the namespace named in
+# tenants.config (nines here):
+#
+#   helm install nines oci://ghcr.io/ishantanu/charts/nines --version VERSION \
+#     --namespace nines --create-namespace --values prometheus-operator.yaml
+#
+# Adjust the Prometheus URL and the label your Prometheus selects rules by.
+database:
+  existingSecret: nines-database
+
+# The Prometheus people may also connect in the portal.
+connections:
+  allowedHosts: [prometheus-operated.monitoring.svc:9090]
+
+tenants:
+  config: |
+    tenants:
+      - id: default
+        name: Default
+        source:
+          kind: prometheus
+          url: http://prometheus-operated.monitoring.svc:9090
+          rules:
+            mode: operator
+            namespace: nines
+            publisher: nines-portal
+
+operator:
+  enabled: true
+  tenant: default
+  projects: [default]
+  sources:
+    primary:
+      kind: prometheus-operator
+      queryURL: http://prometheus-operated.monitoring.svc:9090
+      # The ruleSelector labels of your Prometheus resource.
+      prometheusLabels:
+        release: kube-prometheus-stack
+  publishFromPortal: true

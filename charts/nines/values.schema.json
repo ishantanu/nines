@@ -81,6 +81,9 @@
       "properties": {
         "existingSecret": {
           "$ref": "#/$defs/secretName"
+        },
+        "generate": {
+          "type": "boolean"
         }
       }
     },
@@ -157,6 +160,9 @@
         },
         "tlsSecretName": {
           "$ref": "#/$defs/secretName"
+        },
+        "plainHTTP": {
+          "type": "boolean"
         }
       }
     },
@@ -305,6 +311,10 @@
           }
         }
       }
+    },
+    "features": {
+      "type": "string",
+      "pattern": "^$|^(all|none|[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*)$"
     }
   }
 }
