@@ -335,7 +335,7 @@ func (s *Service) ServiceActor(ctx context.Context, token string) (Actor, error)
 		if err != nil {
 			return err
 		}
-		if !s.knownTenant(a.Tenant) || !a.Expires.After(s.Now()) || !validRole(a.Role, false) {
+		if !s.knownTenant(a.Tenant) || !a.Expires.After(s.Now()) || !validAccountRole(a.Role) {
 			return ErrForbidden
 		}
 		actor = Actor{ID: a.ID, Kind: "service_account", Name: a.Name, Grants: map[string]string{a.Tenant: a.Role}, Expires: a.Expires}
@@ -347,6 +347,10 @@ func rank(role string) int {
 	return map[string]int{"viewer": 1, "agent": 2, "editor": 3, "owner": 4}[role]
 }
 func validRole(role string, owner bool) bool { return rank(role) > 0 && (owner || role != "owner") }
+
+// validAccountRole also accepts alerts, the role that may only send alerts:
+// a credential for a machine such as Alertmanager, never a person's role.
+func validAccountRole(role string) bool { return role == "alerts" || validRole(role, false) }
 func (s *Service) checkOwner(tx Tx, tenant string, a Actor) error {
 	if !s.knownTenant(tenant) {
 		return ErrForbidden
@@ -607,7 +611,7 @@ func (s *Service) RemoveTeam(ctx context.Context, a Actor, tenant, id string, ex
 }
 func (s *Service) CreateAccount(ctx context.Context, a Actor, tenant, id, name, role string, expires time.Time) (AccountView, string, error) {
 	var account Account
-	if !tenancy.ValidID(id) || name == "" || len(name) > 200 || !validRole(role, false) || !expires.After(s.Now()) || expires.After(s.Now().Add(365*24*time.Hour)) {
+	if !tenancy.ValidID(id) || name == "" || len(name) > 200 || !validAccountRole(role) || !expires.After(s.Now()) || expires.After(s.Now().Add(365*24*time.Hour)) {
 		return account.Public(), "", ErrInvalid
 	}
 	token := "wp_sa_" + randomToken()

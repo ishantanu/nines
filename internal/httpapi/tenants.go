@@ -233,7 +233,7 @@ func (t *tenantSet) mount(workspace Workspace) error {
 		if auth != nil && (strings.HasPrefix(g.Token, "wp_sa_") || strings.HasPrefix(g.Token, "wp_cli_")) {
 			return fmt.Errorf("wp_sa_ and wp_cli_ are reserved for managed identity tokens")
 		}
-		if g.Token == "" || (g.Role != "owner" && g.Role != "editor" && g.Role != "agent" && g.Role != "viewer") {
+		if g.Token == "" || (g.Role != "owner" && g.Role != "editor" && g.Role != "agent" && g.Role != "viewer" && g.Role != AlertsRole) {
 			return fmt.Errorf("invalid tenant grant")
 		}
 	}
@@ -424,6 +424,17 @@ func NewRouter(workspaces []Workspace, log *slog.Logger, identities ...*identity
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		// Static assets are shared code, without tenant data. Health is independent
 		// of tenant selection and never returns tenant IDs or provider details.
+		// Liveness is the process only: a database outage must make the
+		// server unready, not get it restarted over and over.
+		if r.URL.Path == "/livez" {
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				w.Header().Set("Allow", "GET, HEAD")
+				write(w, 405, map[string]string{"error": "method not allowed"})
+				return
+			}
+			write(w, 200, map[string]string{"status": "ok"})
+			return
+		}
 		if r.URL.Path == "/healthz" {
 			if r.Method != http.MethodGet && r.Method != http.MethodHead {
 				w.Header().Set("Allow", "GET, HEAD")
@@ -473,7 +484,7 @@ func NewRouter(workspaces []Workspace, log *slog.Logger, identities ...*identity
 			return
 		}
 		authorization := r.Header.Get("Authorization")
-		rank := map[string]int{"viewer": 1, "agent": 2, "editor": 3, "owner": 4}
+		rank := map[string]int{AlertsRole: 1, "viewer": 2, "agent": 3, "editor": 4, "owner": 5}
 		provided := sha256.Sum256([]byte(authorization))
 		for id, t := range mounted {
 			if authorization == "" && t.workspace.Anonymous {
@@ -610,7 +621,17 @@ func NewRouter(workspaces []Workspace, log *slog.Logger, identities ...*identity
 		handler.ServeHTTP(w, request)
 	}), log)}, nil
 }
+
+// AlertsRole is a machine role for alert senders such as Alertmanager: it
+// may only send alerts to /api/burns/alerts.
+const AlertsRole = "alerts"
+
 func allowed(role string, r *http.Request) bool {
+	// An alert sender's credential sends alerts and nothing else: it cannot
+	// read the tenant or change any definition if it leaks.
+	if role == AlertsRole {
+		return r.Method == http.MethodPost && r.URL.Path == "/api/burns/alerts"
+	}
 	if role != "owner" && role != "editor" && role != "agent" && role != "viewer" {
 		return false
 	}
