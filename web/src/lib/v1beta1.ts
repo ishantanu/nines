@@ -90,13 +90,17 @@ type HubPolicy = {
 // not say; v1alpha1.DefaultMinCoverage on the server.
 export const DEFAULT_MIN_COVERAGE = 0.8;
 
+// The SRE workbook alerts; burnRate holds the share of the budget each long
+// window may spend, which budgetBurnRate turns into a rate for the SLO window
+// (14.4, 6 and 1 at 30 days; 13.44, 5.6 and 1 at 28). Mirrors
+// api/v1beta1.standardPolicies.
 const standardPolicies: HubPolicy[] = [
   {
     name: "fast-burn",
     severity: "critical",
     shortWindowSeconds: 300,
     longWindowSeconds: 3600,
-    burnRate: 14.4,
+    burnRate: 0.02,
     forSeconds: 0,
     minCoverage: DEFAULT_MIN_COVERAGE,
   },
@@ -105,7 +109,7 @@ const standardPolicies: HubPolicy[] = [
     severity: "critical",
     shortWindowSeconds: 1800,
     longWindowSeconds: 21600,
-    burnRate: 6,
+    burnRate: 0.05,
     forSeconds: 0,
     minCoverage: DEFAULT_MIN_COVERAGE,
   },
@@ -114,11 +118,28 @@ const standardPolicies: HubPolicy[] = [
     severity: "warning",
     shortWindowSeconds: 21600,
     longWindowSeconds: 259200,
-    burnRate: 1,
+    burnRate: 0.1,
     forSeconds: 0,
     minCoverage: DEFAULT_MIN_COVERAGE,
   },
 ];
+
+/**
+ * The burn rate that spends `share` of an SLO window's budget in one long
+ * alert window, to two decimals and never below 1. Mirrors
+ * api/v1beta1.BudgetBurnRate.
+ */
+export function budgetBurnRate(
+  share: number,
+  windowSeconds: number,
+  longWindowSeconds: number,
+): number {
+  if (windowSeconds <= 0 || longWindowSeconds <= 0) return 1;
+  return Math.max(
+    1,
+    Math.round(((share * windowSeconds) / longWindowSeconds) * 100) / 100,
+  );
+}
 
 /** The standard alerts that fit an SLO, with a note for each left out. */
 export function defaultPolicies(
@@ -128,7 +149,15 @@ export function defaultPolicies(
 ): { policies: HubPolicy[]; notes: string[] } {
   const policies: HubPolicy[] = [];
   const notes: string[] = [];
-  for (const p of standardPolicies) {
+  for (const standard of standardPolicies) {
+    const p = {
+      ...standard,
+      burnRate: budgetBurnRate(
+        standard.burnRate,
+        windowSeconds,
+        standard.longWindowSeconds,
+      ),
+    };
     if (p.longWindowSeconds > windowSeconds)
       notes.push(
         `left out the default ${p.name} alert: its ${seconds(p.longWindowSeconds)} window is longer than the ${seconds(windowSeconds)} SLO window`,
@@ -145,7 +174,7 @@ export function defaultPolicies(
       notes.push(
         `left out the default ${p.name} alert: a ${g(p.burnRate)}x burn rate is unreachable with a ${g(target)} target`,
       );
-    else policies.push({ ...p });
+    else policies.push(p);
   }
   return { policies, notes };
 }

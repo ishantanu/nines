@@ -75,7 +75,7 @@ func coreCommand(action, kind string, o *options) *cobra.Command {
 	step := flags.String("step", "1m", "measurement interval")
 	short := flags.String("short-window", "5m", "short burn window")
 	long := flags.String("long-window", "1h", "long burn window")
-	threshold := flags.Float64("burn-rate", 14.4, "both-window burn threshold")
+	threshold := flags.Float64("burn-rate", 0, "both-window burn threshold (default: the rate that spends 2% of the budget in the long window, 13.44 for 28d with 1h)")
 	pending := flags.String("for", "2m", "pending duration")
 	coverage := flags.Float64("min-coverage", 1, "minimum coverage fraction")
 	minEvents := flags.Float64("min-events", 0, "minimum eligible events in each burn window (not statistical confidence)")
@@ -218,7 +218,7 @@ func coreCommand(action, kind string, o *options) *cobra.Command {
 					return usage("single-policy override flags cannot edit named policies; edit the YAML policies instead")
 				}
 				if visited[key] && d.Spec.Policy == nil {
-					d.Spec.Policy = &model.Policy{ShortWindowSeconds: min(300, d.Spec.WindowSeconds), LongWindowSeconds: min(3600, d.Spec.WindowSeconds), BurnRate: 14.4, MinCoverage: v1.DefaultMinCoverage}
+					d.Spec.Policy = &model.Policy{ShortWindowSeconds: min(300, d.Spec.WindowSeconds), LongWindowSeconds: min(3600, d.Spec.WindowSeconds), MinCoverage: v1.DefaultMinCoverage}
 				}
 			}
 			if p := d.Spec.Policy; p != nil {
@@ -234,8 +234,12 @@ func coreCommand(action, kind string, o *options) *cobra.Command {
 						*field.destination = v
 					}
 				}
-				if visited["burn-rate"] {
+				// Without a rate, page when 2% of the budget burns in the
+				// long window, like the standard fast-burn alert.
+				if flags.Changed("burn-rate") {
 					p.BurnRate = *threshold
+				} else if visited["burn-rate"] || p.BurnRate == 0 {
+					p.BurnRate = v1beta1.BudgetBurnRate(0.02, d.Spec.WindowSeconds, p.LongWindowSeconds)
 				}
 				if visited["min-events"] {
 					p.MinEvents = *minEvents

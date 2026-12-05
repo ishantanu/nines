@@ -2,6 +2,7 @@ package v1beta1
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -103,7 +104,7 @@ func TestDefaults(t *testing.T) {
 	loose := minimal()
 	loose.Spec.Target = 0.9
 	hub, notes, _ = loose.ToHub()
-	if len(hub.Spec.Policies) != 2 || !strings.Contains(strings.Join(notes, "\n"), "14.4x burn rate is unreachable with a 0.9 target") {
+	if len(hub.Spec.Policies) != 2 || !strings.Contains(strings.Join(notes, "\n"), "13.44x burn rate is unreachable with a 0.9 target") {
 		t.Fatal(hub.Spec.Policies, notes)
 	}
 
@@ -153,5 +154,25 @@ func TestConvertedSLOWithoutPoliciesStaysSilent(t *testing.T) {
 	back, _, err := beta.ToHub()
 	if err != nil || len(back.Spec.Policies) != 0 {
 		t.Fatal(back.Spec.Policies, err)
+	}
+}
+
+func TestDefaultBurnRatesSpendTheWorkbookBudgetShares(t *testing.T) {
+	for _, c := range []struct {
+		days int64
+		want []float64
+	}{
+		{30, []float64{14.4, 6, 1}},
+		{28, []float64{13.44, 5.6, 1}},
+		{7, []float64{3.36, 1.4, 1}},
+	} {
+		policies, _ := DefaultPolicies(0.999, c.days*86400, 60)
+		got := []float64{}
+		for _, p := range policies {
+			got = append(got, p.BurnRate)
+		}
+		if fmt.Sprint(got) != fmt.Sprint(c.want) {
+			t.Fatalf("%d-day window burn rates = %v, want %v", c.days, got, c.want)
+		}
 	}
 }

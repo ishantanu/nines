@@ -35,7 +35,7 @@ func TenantDatabaseURL(ctx context.Context, base, id string) (string, error) {
 		return "", err
 	}
 	schemaName := tenantSchema(config, id)
-	config.ConnConfig.Tracer = observability.PGTracer{}
+	observability.ConfigurePool(config)
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return "", err
@@ -73,7 +73,7 @@ func DeleteTenantData(ctx context.Context, base, id string) error {
 	if err != nil {
 		return err
 	}
-	config.ConnConfig.Tracer = observability.PGTracer{}
+	observability.ConfigurePool(config)
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return err

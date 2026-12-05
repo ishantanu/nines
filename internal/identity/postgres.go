@@ -33,7 +33,7 @@ func NewPostgres(ctx context.Context, url string) (*Postgres, error) {
 	schema := "waypoint_identity_" + hex.EncodeToString(sum[:6])
 	cfg.ConnConfig.RuntimeParams["search_path"] = schema
 	cfg.MaxConns = 5
-	cfg.ConnConfig.Tracer = observability.PGTracer{}
+	observability.ConfigurePool(cfg)
 	p, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, err

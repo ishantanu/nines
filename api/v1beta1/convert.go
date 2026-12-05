@@ -17,11 +17,24 @@ const (
 
 // standardPolicies are the multiwindow, multi-burn-rate alerts from the SRE
 // workbook: page when 2% of the budget burns in an hour or 5% in six hours,
-// and open a ticket when 10% burns in three days.
+// and open a ticket when 10% burns in three days. BurnRate holds the share of
+// the budget; DefaultPolicies turns it into a rate for the SLO window, which
+// gives the workbook's 14.4, 6 and 1 at 30 days and 13.44, 5.6 and 1 at 28.
 var standardPolicies = []v1alpha1.BurnRatePolicy{
-	{Name: "fast-burn", Severity: "critical", ShortWindowSeconds: 300, LongWindowSeconds: 3600, BurnRate: 14.4, MinCoverage: v1alpha1.DefaultMinCoverage},
-	{Name: "sustained-burn", Severity: "critical", ShortWindowSeconds: 1800, LongWindowSeconds: 21600, BurnRate: 6, MinCoverage: v1alpha1.DefaultMinCoverage},
-	{Name: "slow-burn", Severity: "warning", ShortWindowSeconds: 21600, LongWindowSeconds: 259200, BurnRate: 1, MinCoverage: v1alpha1.DefaultMinCoverage},
+	{Name: "fast-burn", Severity: "critical", ShortWindowSeconds: 300, LongWindowSeconds: 3600, BurnRate: 0.02, MinCoverage: v1alpha1.DefaultMinCoverage},
+	{Name: "sustained-burn", Severity: "critical", ShortWindowSeconds: 1800, LongWindowSeconds: 21600, BurnRate: 0.05, MinCoverage: v1alpha1.DefaultMinCoverage},
+	{Name: "slow-burn", Severity: "warning", ShortWindowSeconds: 21600, LongWindowSeconds: 259200, BurnRate: 0.10, MinCoverage: v1alpha1.DefaultMinCoverage},
+}
+
+// BudgetBurnRate is the burn rate that spends share of an SLO window's error
+// budget in one long alert window, rounded to two decimals. It is never below
+// 1, the rate that spends exactly the budget over the SLO window, so a default
+// alert never fires while the budget would last.
+func BudgetBurnRate(share float64, windowSeconds, longWindowSeconds int64) float64 {
+	if windowSeconds <= 0 || longWindowSeconds <= 0 {
+		return 1
+	}
+	return math.Max(1, math.Round(share*float64(windowSeconds)/float64(longWindowSeconds)*100)/100)
 }
 
 // DefaultPolicies returns the standard alerts that fit an SLO, with a note for
@@ -30,6 +43,7 @@ func DefaultPolicies(target float64, windowSeconds, stepSeconds int64) ([]v1alph
 	out := []v1alpha1.BurnRatePolicy{}
 	notes := []string{}
 	for _, p := range standardPolicies {
+		p.BurnRate = BudgetBurnRate(p.BurnRate, windowSeconds, p.LongWindowSeconds)
 		switch {
 		case p.LongWindowSeconds > windowSeconds:
 			notes = append(notes, fmt.Sprintf("left out the default %s alert: its %s window is longer than the %s SLO window", p.Name, D(time.Duration(p.LongWindowSeconds)*time.Second), D(time.Duration(windowSeconds)*time.Second)))

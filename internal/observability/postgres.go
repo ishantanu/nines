@@ -55,8 +55,22 @@ func NewPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg.ConnConfig.Tracer = PGTracer{}
+	ConfigurePool(cfg)
 	return pgxpool.NewWithConfig(ctx, cfg)
+}
+
+// DefaultConnectTimeout bounds each attempt to open a database connection
+// when the URL does not set connect_timeout, so an unreachable database fails
+// startup and requests quickly. Statements, including schema migrations, are
+// not bounded by it.
+const DefaultConnectTimeout = 10 * time.Second
+
+// ConfigurePool traces a pool's statements and bounds its connection attempts.
+func ConfigurePool(cfg *pgxpool.Config) {
+	cfg.ConnConfig.Tracer = PGTracer{}
+	if cfg.ConnConfig.ConnectTimeout == 0 {
+		cfg.ConnConfig.ConnectTimeout = DefaultConnectTimeout
+	}
 }
 
 func (t PGTracer) TraceBatchStart(ctx context.Context, conn *pgx.Conn, _ pgx.TraceBatchStartData) context.Context {

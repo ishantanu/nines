@@ -22,6 +22,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -106,6 +108,10 @@ func Apply(ctx context.Context, tx pgx.Tx, component string, migrations []Migrat
 		return fmt.Errorf("%w: %s is at migration %d (%s), but this release knows only %d. Run the release that upgraded the database, or restore the backup taken before that upgrade", ErrNewerSchema, component, latest, latestName, len(migrations))
 	}
 	for _, m := range migrations[latest:] {
+		// Migrations have no deadline, so say what is running: a long one on
+		// a large database is progress, not a hang.
+		started := time.Now()
+		slog.InfoContext(ctx, "applying schema migration", "component", component, "migration", m.ID, "name", m.Name)
 		if m.Run != nil {
 			err = m.Run(ctx, tx)
 		} else {
@@ -117,6 +123,7 @@ func Apply(ctx context.Context, tx pgx.Tx, component string, migrations []Migrat
 		if _, err = tx.Exec(ctx, `INSERT INTO nines_schema_migrations(component, id, name, checksum) VALUES($1,$2,$3,$4)`, component, m.ID, m.Name, m.Checksum()); err != nil {
 			return fmt.Errorf("record %s migration %d: %w", component, m.ID, err)
 		}
+		slog.InfoContext(ctx, "applied schema migration", "component", component, "migration", m.ID, "name", m.Name, "duration", time.Since(started).Round(time.Millisecond).String())
 	}
 	return nil
 }
