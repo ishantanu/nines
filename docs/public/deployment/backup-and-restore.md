@@ -4,7 +4,8 @@ Keep the PostgreSQL database, trusted tenant/identity configuration, external ru
 
 - The database contains tenant resources, measurements, workflow/replay state, identity sessions, authorization data, decision journals and archive delivery work/receipts.
 - Backups can contain sensitive tenant and replay data; store them with restricted access and encryption under your normal retention policy.
-- The MVP provides no automatic backup service or reversible migration framework. Do not assume a previous binary can read a database after a newer binary initializes it.
+- Nines has no automatic backup service. Take your own backup before every upgrade.
+- Schema migrations only move forward. Each one is recorded in the database, and a server refuses to start against a database that a newer release migrated. To roll back, restore the backup taken before the upgrade and start the older release; an older binary cannot read a newer schema.
 
 ## Logical backup with Compose
 

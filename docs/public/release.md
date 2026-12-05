@@ -1,4 +1,4 @@
-# Public MVP release
+# Release checklist
 
 The release goal is one reproducible path from a clean clone to a working local SLO/CUJ workspace, plus deterministic offline CLI use.
 

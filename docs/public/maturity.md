@@ -32,7 +32,7 @@ Nines has not had a stable release, so no capability is stable yet. The beta fea
 | [MCP server over stdio](mcp.md)                                           | Beta  |
 | [Local accounts, OIDC, LDAP and RBAC](deployment/identity-and-tenants.md) | Beta  |
 | [Tenants and telemetry connections](configuration.md)                     | Beta  |
-| [Audit log](operations.md)                                                | Beta  |
+| [Audit log](platform-administration.md#audit-history)                     | Beta  |
 | [Kubernetes operator](deployment/operator.md)                             | Beta  |
 
 ## Experimental
