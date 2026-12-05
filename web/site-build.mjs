@@ -106,7 +106,33 @@ try {
     search.push({ slug: page.slug, title: page.title, text: markdown });
     corpus.push(`# ${page.title}\nSource: ${page.source}\n\n${markdown}`);
   }
-  const cacheJSON = JSON.stringify({ version: 1, pages: chapterCache });
+  // Astryx renders the same few class strings on thousands of elements. Store
+  // each once; the client restores them on the parsed fragments. Published
+  // pages keep their full markup.
+  const classes = [];
+  const classIndex = new Map();
+  const pack = (fragment) => {
+    if (/ data-k="/.test(fragment))
+      throw new Error("Documentation markup already uses data-k");
+    return fragment.replace(/ class="([^"]*)"/g, (_, value) => {
+      if (!/^[A-Za-z0-9_ -]*$/.test(value))
+        throw new Error("Unexpected documentation class: " + value);
+      if (!classIndex.has(value)) {
+        classIndex.set(value, classes.length);
+        classes.push(value);
+      }
+      return ` data-k="${classIndex.get(value)}"`;
+    });
+  };
+  for (const chapter of chapterCache) {
+    chapter.main = pack(chapter.main);
+    chapter.outline = pack(chapter.outline);
+  }
+  const cacheJSON = JSON.stringify({
+    version: 2,
+    classes,
+    pages: chapterCache,
+  });
   if (Buffer.byteLength(cacheJSON) > 3_000_000)
     throw new Error("Documentation chapter cache exceeds 3 MB");
   const cacheName =

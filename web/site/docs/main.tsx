@@ -56,6 +56,8 @@ export function mountDocumentation(root: HTMLElement) {
   const pages = new Map<string, PageSnapshot>();
   const pending = new Map<string, Promise<PageSnapshot>>();
   const packed = new Map<string, PackedChapter>();
+  // Class strings shared by packed chapters, restored after parsing.
+  let classTable: string[] = [];
   const controllers = new Set<AbortController>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let disposed = false;
@@ -101,6 +103,14 @@ export function mountDocumentation(root: HTMLElement) {
           chapter.main + chapter.outline,
           "text/html",
         );
+        // setAttribute, not className: icons are SVG, whose className is
+        // read-only.
+        for (const element of parsed.body.querySelectorAll("[data-k]")) {
+          const value = classTable[Number(element.getAttribute("data-k"))];
+          if (value === undefined) throw new Error("Unknown chapter class");
+          element.setAttribute("class", value);
+          element.removeAttribute("data-k");
+        }
         const marker = parsed.createElement("div");
         marker.id = "root";
         marker.dataset.doc = chapter.slug;
@@ -208,14 +218,22 @@ export function mountDocumentation(root: HTMLElement) {
             if (disposed || text.length > 3_000_000) return;
             const data = JSON.parse(text) as {
               version?: number;
+              classes?: unknown[];
               pages?: PackedChapter[];
             };
             if (
-              data.version !== 1 ||
+              data.version !== 2 ||
               !Array.isArray(data.pages) ||
-              data.pages.length > 128
+              data.pages.length > 128 ||
+              !Array.isArray(data.classes) ||
+              data.classes.length > 1024 ||
+              !data.classes.every(
+                (value) =>
+                  typeof value === "string" && /^[A-Za-z0-9_ -]*$/.test(value),
+              )
             )
               return;
+            classTable = data.classes as string[];
             for (const entry of data.pages) {
               if (
                 !entry ||
