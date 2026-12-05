@@ -35,6 +35,8 @@ func NewPostgres(ctx context.Context, dsn string) (Repository, error) {
 		err = tx.Commit(ctx)
 	}
 	if err != nil {
+		// Release the transaction's connection first: Close waits for it.
+		_ = tx.Rollback(context.Background())
 		pool.Close()
 		return nil, err
 	}

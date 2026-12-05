@@ -38,14 +38,20 @@ func NewPostgres(ctx context.Context, url string) (*Postgres, error) {
 	if err != nil {
 		return nil, err
 	}
-	fail := func(err error) (*Postgres, error) { p.Close(); return nil, err }
 	tx, err := p.Begin(ctx)
 	if err != nil {
-		return fail(err)
+		p.Close()
+		return nil, err
 	}
 	defer func() {
 		_ = tx.Rollback(context.Background())
 	}()
+	// Release the transaction's connection before closing: Close waits for it.
+	fail := func(err error) (*Postgres, error) {
+		_ = tx.Rollback(context.Background())
+		p.Close()
+		return nil, err
+	}
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", schema); err != nil {
 		return fail(err)
 	}

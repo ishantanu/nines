@@ -48,6 +48,9 @@ func (m Migration) Checksum() string {
 // ErrNewerSchema means the database was migrated by a newer Nines release.
 var ErrNewerSchema = errors.New("database schema is newer than this Nines release")
 
+// ledgerLock is the advisory lock that serializes ledger creation.
+const ledgerLock = 654239110
+
 const ledger = `CREATE TABLE IF NOT EXISTS nines_schema_migrations(
  component text NOT NULL,
  id integer NOT NULL,
@@ -82,6 +85,13 @@ func Validate(component string, migrations []Migration) error {
 func Apply(ctx context.Context, tx pgx.Tx, component string, migrations []Migration) error {
 	if err := Validate(component, migrations); err != nil {
 		return err
+	}
+	// Components migrate under their own locks, but share the ledger. Hold
+	// one more lock while creating it, so components migrating at once on an
+	// empty database do not race to create the same table. It is always taken
+	// last, after the component's own lock, and released at commit.
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", ledgerLock); err != nil {
+		return fmt.Errorf("lock migration ledger: %w", err)
 	}
 	if _, err := tx.Exec(ctx, ledger); err != nil {
 		return fmt.Errorf("create migration ledger: %w", err)
