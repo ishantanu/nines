@@ -71,7 +71,7 @@ func Catalog() []Feature {
 		{ID: "mcp", Name: "MCP server over stdio", Level: Beta, Docs: "mcp"},
 		{ID: "identity", Name: "Local accounts, OIDC, LDAP and RBAC", Level: Beta, Docs: "deployment/identity-and-tenants", Page: "access"},
 		{ID: "tenancy", Name: "Tenants and telemetry connections", Level: Beta, Docs: "configuration", Page: "connections"},
-		{ID: "audit-log", Name: "Audit log", Level: Beta, Docs: "operations", Page: "audit"},
+		{ID: "audit-log", Name: "Audit log", Level: Beta, Docs: "platform-administration", Page: "audit"},
 		{ID: "operator", Name: "Kubernetes operator", Level: Beta, Docs: "deployment/operator"},
 
 		// Experimental.

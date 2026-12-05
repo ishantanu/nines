@@ -11,7 +11,7 @@ See the [deployment guides](deployment.md) for container, Linux, Kubernetes, ide
   - Compose reads `.env`; a native process reads only its inherited environment.
   - Use a URL-safe PostgreSQL password in the Compose example because it is interpolated into a connection URL.
   - Back up the volume before changing or upgrading data handling.
-  - The public MVP does not promise zero-downtime upgrades.
+  - Nines does not promise zero-downtime upgrades yet.
 - Set `PROMETHEUS_URL` and optionally `PROMETHEUS_BEARER_TOKEN`, or use `MIMIR_URL`, `MIMIR_TENANT_ID` and optional Mimir authentication.
   - Do not configure both legacy primary provider modes. Sources and rule destinations are administrator-owned.
   - Configure actual metrics and selectors explicitly; the platform does not invent instrumentation.

@@ -1,6 +1,6 @@
 # Contributing to Nines
 
-The current priority is a small, reproducible public MVP. Fix correctness, first-run failures, unclear contracts and missing verification before adding providers, model features or orchestration layers. See [release scope](docs/public/release.md).
+The current priority is a dependable beta of the stable core. Fix correctness, first-run failures, unclear contracts and missing verification before adding providers, model features or orchestration layers. See [release scope](docs/public/release.md).
 
 ## Setup
 

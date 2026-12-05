@@ -358,8 +358,7 @@ export function App() {
                 </a>
               </div>
               <p className="release-note">
-                Pre-release MVP <span>·</span> Apache-2.0 <span>·</span>{" "}
-                Self-hosted
+                Beta <span>·</span> Apache-2.0 <span>·</span> Self-hosted
               </p>
             </div>
             <WorkspacePreview />
@@ -601,9 +600,7 @@ export function App() {
                     Critical user journey
                   </TabsTrigger>
                   <TabsTrigger value="latency">Latency SLO</TabsTrigger>
-                  <TabsTrigger value="intent">
-                    Goal (intent)
-                  </TabsTrigger>
+                  <TabsTrigger value="intent">Goal (intent)</TabsTrigger>
                 </TabsList>
                 <span>YAML</span>
               </div>
@@ -632,13 +629,8 @@ export function App() {
                 </pre>
               </TabsContent>
               <TabsContent value="intent">
-                <div className="file-name">
-                  api-success.intent.yaml
-                </div>
-                <pre
-                  tabIndex={0}
-                  aria-label="SLO goal (intent) YAML example"
-                >
+                <div className="file-name">api-success.intent.yaml</div>
+                <pre tabIndex={0} aria-label="SLO goal (intent) YAML example">
                   <code>{intent}</code>
                 </pre>
               </TabsContent>
@@ -653,7 +645,7 @@ export function App() {
           <div className="section-heading">
             <h2 id="examples-title">From a definition to a running SLO.</h2>
             <p>
-              Use these examples from a source checkout or with the alpha
+              Use these examples from a source checkout or with the release
               binaries. Each workflow makes its prerequisites and changes
               explicit.
             </p>
@@ -846,15 +838,15 @@ export function App() {
           <div>
             <h2 id="release-title">Release status and scope.</h2>
             <p>
-              Nines is a pre-release MVP under active development. Expect
-              regular features and fixes. Core SLO and critical user journey
-              management and the standalone Kubernetes operator are supported
-              alpha paths. Intent workflows and session replay are experimental.
+              Nines is in beta. SLOs, critical user journeys, the portal, CLI,
+              API and Kubernetes operator form the stable core: feature
+              complete, and changed only through deprecation. Intent workflows,
+              session replay and other experimental features are opt-in.
             </p>
           </div>
           <div className="release-links">
             <a href={`${repo}/releases`}>
-              Alpha downloads <ArrowRight size={16} aria-hidden="true" />
+              Downloads <ArrowRight size={16} aria-hidden="true" />
             </a>
             <a href={"./docs/release/"}>
               Release checklist <ArrowRight size={16} aria-hidden="true" />

@@ -32,7 +32,7 @@ Nines supports a server/portal deployment and a standalone Kubernetes operator.
   - Authentication must be paired with an explicit tenant role.
   - Put HTTPS in front of the server and configure an OIDC `publicURL` that exactly matches the external origin.
   - Do not expose the synthetic demo as a team deployment.
-- Keep one collecting process for the MVP.
+- Keep one collecting process.
   - There is no distributed collector leader election.
   - Multiple replicas can duplicate collection, workflow execution and alert delivery.
   - A rollout must stop the old process before starting its replacement.
@@ -46,4 +46,4 @@ Nines supports a server/portal deployment and a standalone Kubernetes operator.
 4. Review recording/burn-rate rules and their destination before deployment. Verify provider-side evaluation and Alertmanager delivery separately.
 5. Rehearse a database/configuration restore into an isolated deployment before relying on retained history.
 
-- The [operational limits](operations.md), [configuration reference](configuration.md) and [release checklist](release.md) define the current MVP boundary. Manifests and guides do not establish HA, production scale, a real identity-provider rollout or a completed restore exercise.
+- The [operational limits](operations.md), [configuration reference](configuration.md) and [release checklist](release.md) define what this release supports. Manifests and guides do not establish HA, production scale, a real identity-provider rollout or a completed restore exercise.

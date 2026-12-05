@@ -79,7 +79,7 @@ nines rules apply --context commerce --id api-availability --expected-digest REV
 - The configured source, namespace and target determine where recording and alert rules are deployed.
   - A successful apply proves provider acceptance, not that samples or alerts are being evaluated.
   - Confirm the rule group in the intended Mimir organization/namespace, inspect evaluation errors and verify that the configured Alertmanager path receives alerts.
-- The MVP supports up to eight named short/long burn policies per SLO, with critical, warning or info severity.
+- Nines supports up to eight named short/long burn policies per SLO, with critical, warning or info severity.
   - Each policy has independent thresholds, pending duration, coverage guards and alert state.
   - The compiler deduplicates shared recording windows and labels alerts with `nines_policy` and `severity`.
   - Use `spec.policies`; the existing single `spec.policy` remains accepted, but the two forms cannot be combined.

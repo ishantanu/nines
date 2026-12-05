@@ -80,7 +80,7 @@ source:
   - Successful revisions are rechecked about once a minute to repair drift in owned content.
   - It refuses to replace foreign-owned files/groups, follows the existing operator ownership/route fences and checks current revision/destination before writes.
   - Reconciliation is serialized with definition changes and uses bounded provider calls.
-  - Run one collecting server process, as required by the MVP; this is not a distributed scheduling or exactly-once guarantee.
+  - Run one collecting server process, as this release requires; this is not a distributed scheduling or exactly-once guarantee.
 
 ## Pause and resume
 

@@ -2,7 +2,7 @@
 
 > Nines is an open-source, self-hosted service level objective (SLO) platform. It connects SLOs and critical user journeys as versioned YAML, measures with Prometheus or Mimir and experimental Datadog, New Relic, VictoriaMetrics, Dash0 and Google Cloud adapters, and provides a portal, deterministic CLI, Go client, Kubernetes operator and tenant-scoped MCP tools.
 
-Nines is a pre-release MVP. Model-assisted intent workflows are experimental and optional. Agents can prepare proposals; humans review measurements and approve exact changes. A saved SLO or uploaded rule is not proof of healthy telemetry or rule evaluation.
+Nines is in beta: the stable core is feature complete and changes only through deprecation, and experimental features are opt-in. Model-assisted intent workflows are experimental and optional. Agents can prepare proposals; humans review measurements and approve exact changes. A saved SLO or uploaded rule is not proof of healthy telemetry or rule evaluation.
 
 ## Start here
 

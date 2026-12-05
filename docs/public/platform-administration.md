@@ -129,6 +129,8 @@ nines admin tenants delete payments --confirm-id payments --reason "Merged into 
 
 ## Audit history
 
+Nines keeps two audit records: the platform audit history below, and each tenant's decision journal of proposals, approvals, applications and rollbacks. Read the tenant journal on the portal's **Audit log** page, with `nines audit list`, `show` and `export`, or through `GET /api/audit`; [recommendation review and audit](intent-governance.md#audit-records) describes its records.
+
 - The **Audit history** page records platform sign-in/sign-out, account changes, membership changes, user-session revocation and Jev-policy changes. Each administrative change can carry a reason. Successful changes and their audit entry commit in the same identity transaction; an audit-storage failure rolls back the change.
 - Records include a random UUID, time, actor ID/name/provider, operation, affected identity/tenant, result and safe change details.
   - Jev-policy records include the previous and resulting policy.

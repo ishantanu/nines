@@ -1,5 +1,7 @@
 # Release verification
 
+Each section below is a dated record of the checks run at that time. Versions, test counts and contract versions are as they were then. The current API contract is [`api/openapi/v1alpha1.yaml`](../../api/openapi/v1alpha1.yaml), version `0.1.0-beta.1`.
+
 ## Docker build cache review, 2026-11-02
 
 - Source image builds passed for the server/MCP, operator, synthetic AI workload, service graph and opt-in provider-trial helper. The runtime base images, ports and entrypoints were preserved; the server image remains approximately 63 MB and uses UID/GID 65532.
@@ -89,7 +91,7 @@
 - A clean npm install, 310 frontend tests, portal/docs builds, Go/Python lint, Go vet, versioned contracts, full race/database acceptance, binary builds, server smoke, module integrity and release tooling passed. The updated native dependency license inventory passed with 445 entries. PostHog's exact-version notice provenance was refreshed after verifying unchanged retained notice bytes.
 - npm reported no vulnerabilities; Go reported no reachable or imported-package vulnerabilities, with the same three unused-module advisories. This is local evidence, not a GitHub CI run. Dependency PR closure does not commit, push or publish the combined change.
 
-## Historical local MVP verification, 2026-10-21
+## Historical local verification, 2026-10-21
 
 Verified on 2026-10-21 against a local candidate using the `github.com/ishantanu/nines` module path.
 
@@ -141,7 +143,7 @@ Verified on 2026-10-21 against a local candidate using the `github.com/ishantanu
   - Local password sign-in, user create/read/update/access removal, viewer RBAC rejection, password-session revocation, managed source create/test/read/update/delete, credential redaction and upstream host/organization boundaries passed against the real PostgreSQL-backed server.
   - These are synthetic local checks, not production identity-provider or notification-delivery certification.
 
-## MVP branding and deployment check, 2026-10-22
+## Branding and deployment check, 2026-10-22
 
 - The portal and Pages build serve the same canonical SVG wordmarks and mark.
   - The frontend passed all 58 tests, TypeScript compilation and the production build; Linux container and local build produced the same main asset hash.
@@ -430,7 +432,7 @@ Verified on 2026-10-21 against a local candidate using the `github.com/ishantanu
   - TypeScript, portal/site builds, source formatting, Go/Python lint, vet, 14 release-script checks, public-source preflight, static-site checks, all four native builds and the embedded-demo HTTP smoke passed.
 - This pass did not run a live browser walkthrough or a Kubernetes cluster.
   - Automatic delivery reuses the operator publication path; it does not change controller behavior or certify cluster scale.
-  - The MVP still requires one collecting server process and one owner per provider group.
+  - That release still required one collecting server process and one owner per provider group.
   - No commit, push or public site deployment was performed.
 
 ## Identity session revalidation, 2026-10-23

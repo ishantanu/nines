@@ -107,6 +107,7 @@ operator:
 ```
 
 - The default `prometheus-operator` source needs Prometheus Operator and its `PrometheusRule` CRD. For Mimir, set `kind: mimir` with `rulerURL`, `mimirOrgID` and `rulerNamespace`, and put the ruler token in `operator.credentialsSecret`.
+- **Replacing an alpha operator.** An operator from `v0.1.0-alpha.4` or earlier stored its SLO, journey and binding resources as `nines.dev/v1alpha1`, and Kubernetes refuses the chart's v1beta1-only CRDs until they are migrated. Follow steps 1 to 4 of [upgrade to v1beta1](operator.md#upgrade-to-v1beta1) first. Then, instead of step 5, delete the migration resources and the old operator Deployment, install the chart with `operator.enabled: true`, and resume GitOps sync.
 - `publishFromPortal` gives the server's service account a token, limited to ServiceLevelObjectives in this namespace. Also set `rules.mode: operator` on the tenant's source; see [publish portal SLOs through the operator](operator.md#publish-portal-slos-through-the-operator).
 
 ### Upgrade and uninstall
