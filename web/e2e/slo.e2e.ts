@@ -76,3 +76,33 @@ test("a person defines an SLO, reads its status and budget, and meets a conflict
     /changed|conflict|revision/i,
   );
 });
+
+test("an SLO without policies gets the standard alerts for its own window", async ({
+  page,
+  request,
+}) => {
+  const applied = await api(request).apply(`apiVersion: nines.dev/v1beta1
+kind: ServiceLevelObjective
+metadata: {name: default-alerts, project: golden}
+spec:
+  displayName: Default alerts
+  service: checkout
+  target: 0.999
+  queries:
+    good: sum(increase(golden_requests_total{code="200"}[1m]))
+    total: sum(increase(golden_requests_total[1m]))
+`);
+  expect(applied.status(), await applied.text()).toBe(200);
+  await signIn(page, admin);
+  await page.goto(`/tenants/${tenant}/slos/default-alerts`);
+  await page.getByRole("tab", { name: /Configuration/ }).click();
+  await page.getByRole("button", { name: "Edit definition" }).click();
+  const edit = page.getByRole("dialog");
+  // The default 28-day window spends 2% of the budget in an hour at 13.44x
+  // and 5% in six hours at 5.6x; 14.4 and 6 are the 30-day rates.
+  const thresholds = edit.getByLabel("Burn threshold");
+  await expect(thresholds).toHaveCount(3);
+  await expect(thresholds.nth(0)).toHaveValue("13.44");
+  await expect(thresholds.nth(1)).toHaveValue("5.6");
+  await expect(thresholds.nth(2)).toHaveValue("1");
+});

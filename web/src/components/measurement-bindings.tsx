@@ -2,7 +2,7 @@ import {
   providerLabel,
   supportsMetricDiscovery,
 } from "@/lib/telemetry-providers";
-import { DEFAULT_MIN_COVERAGE } from "@/lib/v1beta1";
+import { budgetBurnRate, DEFAULT_MIN_COVERAGE } from "@/lib/v1beta1";
 import { useEffect, useState } from "react";
 import { parse } from "yaml";
 import { stringifyDefinition as stringify } from "@/lib/definition-yaml";
@@ -187,7 +187,7 @@ export function MeasurementBindings({ scope }: { scope: RequestScope }) {
             policy: {
               shortWindowSeconds: 300,
               longWindowSeconds: 3600,
-              burnRate: 14.4,
+              burnRate: budgetBurnRate(0.02, Number(days) * 86400, 3600),
               forSeconds: 120,
               minCoverage: DEFAULT_MIN_COVERAGE,
             },

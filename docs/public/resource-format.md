@@ -43,11 +43,13 @@ This SLO has a 28-day rolling window, one-minute steps, a 15-second scrape inter
 
 When `policies` is omitted, Nines uses the multiwindow, multi-burn-rate alerts from the [SRE workbook](https://sre.google/workbook/alerting-on-slos/):
 
-| Name | Severity | Long window | Short window | Burn rate |
-| --- | --- | --- | --- | --- |
-| `fast-burn` | critical | 1h | 5m | 14.4 |
-| `sustained-burn` | critical | 6h | 30m | 6 |
-| `slow-burn` | warning | 3d | 6h | 1 |
+| Name | Severity | Long window | Short window | Budget spent in the long window | Burn rate at 28d | Burn rate at 30d |
+| --- | --- | --- | --- | --- | --- | --- |
+| `fast-burn` | critical | 1h | 5m | 2% | 13.44 | 14.4 |
+| `sustained-burn` | critical | 6h | 30m | 5% | 5.6 | 6 |
+| `slow-burn` | warning | 3d | 6h | 10% | 1 | 1 |
+
+Each burn rate is the share of the budget scaled to the SLO window, rounded to two decimals and never below 1, so an alert never fires while the budget would last the window. The workbook's 14.4, 6 and 1 are the 30-day values.
 
 A policy whose windows do not fit the SLO's window or step is left out, with a note saying why. When you list more than one policy, give each a `name` and `severity`.
 

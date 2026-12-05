@@ -40,7 +40,7 @@ Nines supports a server/portal deployment and a standalone Kubernetes operator.
 
 ## Verify a deployment
 
-1. Confirm `/healthz` returns HTTP 200. It checks the process and its databases (each tenant store and, with sign-in, the identity database), not provider queries, SLO coverage or rule evaluation. `/livez` checks only the process: use it for liveness probes, and `/healthz` for readiness, so a database outage takes Nines out of service without restarting it.
+1. Confirm `/healthz` returns HTTP 200. It checks the process and its databases (each tenant store and, with sign-in, the identity database), not provider queries, SLO coverage or rule evaluation. `/livez` checks only the process: use it for liveness probes, and `/healthz` for readiness, so a database outage takes Nines out of service without restarting it. While the server starts and applies schema migrations, `/livez` answers and every other path, `/healthz` included, returns 503.
 2. Use a least-privilege client credential with an explicit tenant and verify that the expected workspace is visible.
 3. Apply a reviewed SLO, then verify source collection, sample freshness and coverage. Unknown data should remain unknown.
 4. Review recording/burn-rate rules and their destination before deployment. Verify provider-side evaluation and Alertmanager delivery separately.
