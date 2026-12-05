@@ -165,7 +165,16 @@ func (m *Manager) PlanContext(ctx context.Context, s model.SLO) (Plan, error) {
 	}{m.Tenant, model.DefinitionFromSLO(s), model.ConfigRevision(s), target, group})
 	return plan, nil
 }
+
+// Apply writes the reviewed plan to its destination and records the outcome
+// in nines.rules.writes.
 func (m *Manager) Apply(ctx context.Context, s model.SLO, expected string) (Deployment, error) {
+	result, err := m.apply(ctx, s, expected)
+	m.recordWrite(ctx, "apply", s, err)
+	return result, err
+}
+
+func (m *Manager) apply(ctx context.Context, s model.SLO, expected string) (Deployment, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -470,6 +479,12 @@ func (m *Manager) OutputIdentity(ctx context.Context, s model.SLO) (model.RuleOu
 // Withdraw is supported only by an external operator destination. It retains
 // the saved SLO and requires the same exact reviewed plan as publication.
 func (m *Manager) Withdraw(ctx context.Context, s model.SLO, expected string) (Deployment, error) {
+	result, err := m.withdraw(ctx, s, expected)
+	m.recordWrite(ctx, "withdraw", s, err)
+	return result, err
+}
+
+func (m *Manager) withdraw(ctx context.Context, s model.SLO, expected string) (Deployment, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	plan, err := m.PlanContext(ctx, s)
@@ -501,6 +516,27 @@ func (m *Manager) Withdraw(ctx context.Context, s model.SLO, expected string) (D
 		return Deployment{}, err
 	}
 	return external.Withdraw(ctx, s, plan)
+}
+
+// recordWrite labels a rule write by the trusted destination kind, never the
+// connection name, URL or error text.
+func (m *Manager) recordWrite(ctx context.Context, operation string, s model.SLO, err error) {
+	destination := "unknown"
+	if target, ok := m.TargetFor(s); ok && target.Kind != "" {
+		destination = target.Kind
+	}
+	outcome := "succeeded"
+	var invalid *model.ValidationError
+	switch {
+	case err == nil:
+	case errors.Is(err, model.ErrRevisionConflict):
+		outcome = "conflict"
+	case errors.As(err, &invalid):
+		outcome = "refused"
+	default:
+		outcome = "failed"
+	}
+	observability.RuleWrite(ctx, m.Tenant, operation, destination, outcome, err)
 }
 
 // TargetFor returns the trusted connection configuration, never a user URL.
