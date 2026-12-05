@@ -1,5 +1,5 @@
 import { providerLabel } from "@/lib/telemetry-providers";
-import { DEFAULT_MIN_COVERAGE } from "@/lib/v1beta1";
+import { budgetBurnRate, DEFAULT_MIN_COVERAGE } from "@/lib/v1beta1";
 import { NativeSelect } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-layout";
 import { SLORevisionHistory } from "./slo-revision-history";
@@ -109,7 +109,14 @@ export function objectiveDraft(
         : []),
     short: duration(p?.shortWindowSeconds ?? 300),
     long: duration(p?.longWindowSeconds ?? 3600),
-    burn: String(p?.burnRate ?? 14.4),
+    burn: String(
+      p?.burnRate ??
+        budgetBurnRate(
+          0.02,
+          d.spec.windowSeconds,
+          p?.longWindowSeconds ?? 3600,
+        ),
+    ),
     pending: duration(p?.forSeconds ?? 120),
     coverage: String(p?.minCoverage ?? DEFAULT_MIN_COVERAGE),
   };

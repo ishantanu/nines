@@ -88,9 +88,24 @@ func run(log *slog.Logger) error {
 			return fmt.Errorf("demo and authentication configuration cannot be combined")
 		}
 	}
-	startup, cancel := context.WithTimeout(ctx, 60*time.Second)
-	runtimes, err := initTenantsWithOptions(startup, *tenantsFile, *demo, *memory, token, *authFile != "", *processRole == "collector", authConfig.PublicURL)
-	cancel()
+	// Listen before opening databases. Schema migrations run to completion
+	// however long they take, bounded only by shutdown, and each connection
+	// attempt by its own timeout, so liveness answers meanwhile and readiness
+	// waits for the workspaces.
+	var starting startingHandler
+	var server *http.Server
+	var listener net.Listener
+	result := make(chan error, 1)
+	if *processRole != "collector" {
+		server = &http.Server{Addr: *addr, Handler: &starting, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 3 * time.Minute, IdleTimeout: 60 * time.Second}
+		if listener, err = net.Listen("tcp", *addr); err != nil {
+			return err
+		}
+		go func() { result <- server.Serve(listener) }()
+		defer func() { _ = server.Close() }()
+		log.Info("starting: opening databases and applying schema migrations", "address", listener.Addr().String())
+	}
+	runtimes, err := initTenantsWithOptions(ctx, *tenantsFile, *demo, *memory, token, *authFile != "", *processRole == "collector", authConfig.PublicURL)
 	if err != nil {
 		return err
 	}
@@ -193,13 +208,11 @@ func run(log *slog.Logger) error {
 			return err
 		}
 		repo := identityRepo
-		setup, stopSetup := context.WithTimeout(ctx, 60*time.Second)
 		known := map[string]bool{}
 		for _, w := range workspaces {
 			known[w.ID] = true
 		}
-		auth, err = identity.New(setup, authConfig, repo, known)
-		stopSetup()
+		auth, err = identity.New(ctx, authConfig, repo, known)
 		if err != nil {
 			repo.Close()
 			return err
@@ -256,15 +269,7 @@ func run(log *slog.Logger) error {
 			return store.DeleteTenantData(ctx, os.Getenv("DATABASE_URL"), id)
 		}
 	}
-	server := &http.Server{Addr: *addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 3 * time.Minute, IdleTimeout: 60 * time.Second}
-	listener, err := net.Listen("tcp", *addr)
-	if err != nil {
-		stop()
-		workers.Wait()
-		return err
-	}
-	result := make(chan error, 1)
-	go func() { result <- server.Serve(listener) }()
+	starting.Ready(handler)
 	log.Info("SLO workspace listening", "address", listener.Addr().String(), "demo", *demo, "tenants", len(runtimes))
 	select {
 	case err = <-result:
