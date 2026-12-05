@@ -126,7 +126,7 @@
       "id": "audit-log",
       "name": "Audit log",
       "level": "beta",
-      "docs": "operations",
+      "docs": "platform-administration",
       "page": "audit"
     },
     {
