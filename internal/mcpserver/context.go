@@ -69,6 +69,15 @@ func readContext[T any](ctx context.Context, a *apiClient, path string) (T, erro
 	}
 	return out, nil
 }
+
+// errorResult carries a tool error's envelope as both structured content and
+// text. The SDK does not copy the typed output into an error result, so a
+// client would otherwise get no error code or recovery.
+func errorResult(out any) *mcp.CallToolResult {
+	body, _ := json.Marshal(out)
+	return &mcp.CallToolResult{IsError: true, StructuredContent: json.RawMessage(body), Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}
+}
+
 func contextTool[In, Out any](s *mcp.Server, a *apiClient, name, description string, call func(context.Context, In) (Out, error)) {
 	closed := false
 	mcp.AddTool(s, &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}}, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, contextOutput[Out], error) {
@@ -76,8 +85,7 @@ func contextTool[In, Out any](s *mcp.Server, a *apiClient, name, description str
 		out := contextOutput[Out]{Tenant: a.tenant}
 		if err != nil {
 			out.Error = contextProblem(err)
-			text, _ := json.Marshal(out)
-			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: string(text)}}}, out, nil
+			return errorResult(out), out, nil
 		}
 		out.Data = &data
 		return nil, out, nil

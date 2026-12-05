@@ -102,7 +102,18 @@ assert (
     == "chapter-cache-" + hashlib.sha256(cache_bytes).hexdigest()[:12] + ".json"
 ), "Chapter cache digest mismatch"
 chapter_cache = json.loads(cache_bytes)
-assert chapter_cache["version"] == 1
+assert chapter_cache["version"] == 2
+classes = chapter_cache["classes"]
+assert all(re.fullmatch(r"[A-Za-z0-9_ -]*", value) for value in classes)
+
+
+def unpack(fragment):
+    """Restore the class strings the build stored once."""
+    return re.sub(
+        r' data-k="(\d+)"', lambda m: f' class="{classes[int(m.group(1))]}"', fragment
+    )
+
+
 assert {row["slug"] for row in chapter_cache["pages"]} == {
     row["slug"] for row in search
 }, "Chapter cache and published routes differ"
@@ -112,9 +123,10 @@ for row in chapter_cache["pages"]:
     assert (
         target.parent / parsers[target].chapter_cache
     ).resolve() == cache_file.resolve(), "Guide references the wrong chapter cache"
-    assert row["main"] in target.read_text() and row["outline"] in target.read_text(), (
-        "Cached fragments differ from published HTML"
-    )
+    assert (
+        unpack(row["main"]) in target.read_text()
+        and unpack(row["outline"]) in target.read_text()
+    ), "Cached fragments differ from published HTML"
 assert "thresholdSeconds" in (SITE / "llms-full.txt").read_text()
 assert (SITE / "openapi/v1alpha1.yaml").read_bytes() == (
     ROOT / "api/openapi/v1alpha1.yaml"

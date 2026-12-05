@@ -101,7 +101,10 @@ func RuleName(id string) string {
 	}
 	return "nines-" + prefix + "-" + model.DefinitionDigest(id)[:8]
 }
-func PrometheusRule(d model.SLODefinition, tenant, namespace, ownerUID string, labels map[string]string, generation int64) (k.Resource, error) {
+
+// PrometheusRule renders one SLO's rules. link, when valid, is the SLO's portal
+// page for alert annotations; standalone GitOps resources have none.
+func PrometheusRule(d model.SLODefinition, tenant, namespace, ownerUID, link string, labels map[string]string, generation int64) (k.Resource, error) {
 	if !tenancy.ValidID(tenant) || !tenancy.ValidID(namespace) {
 		return k.Resource{}, model.Invalid("explicit tenant and namespace are required")
 	}
@@ -117,6 +120,7 @@ func PrometheusRule(d model.SLODefinition, tenant, namespace, ownerUID string, l
 	if e != nil {
 		return k.Resource{}, e
 	}
+	group = rules.Linked(group, link)
 	spec, _ := json.Marshal(rules.File{Groups: []rules.Group{group}})
 	r := k.Resource{APIVersion: "monitoring.coreos.com/v1", Kind: "PrometheusRule", Metadata: k.Metadata{Name: RuleName(d.Metadata.Name), Namespace: namespace, Annotations: map[string]string{"nines.dev/measurement-digest": service.MeasurementDigest(slo)}, Labels: map[string]string{"app.kubernetes.io/managed-by": "nines-operator"}}, Spec: spec}
 	for key, v := range labels {

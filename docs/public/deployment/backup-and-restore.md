@@ -65,9 +65,9 @@ docker compose -p nines-restore exec -T database pg_restore --exit-on-error --no
 ### How Nines changes the database
 
 - Each part of Nines that stores data (SLOs and their history, accounts and sessions, workflows, reviews, replays, intent conversations) applies numbered schema migrations at startup and records them in `nines_schema_migrations`. Each tenant's schema has its own record.
-- Migrations only move forward and run once, in one transaction per component under a lock, so several servers starting together apply them once. A failed migration changes nothing.
+- Migrations only move forward and run once, in one transaction per component under a lock, so several servers starting together on the same database apply them once. A test starts every component twice at once on an empty database. A failed migration changes nothing, and the server exits with the error.
 - A release refuses to start against a database that a newer release has migrated, and names the migration and the fix: run the newer release, or restore the backup taken before the upgrade. This replaces silently reading a schema it does not understand.
-- Every published release since v0.1.0-alpha.3 is upgraded to the current build in CI, checking that definitions, revisions, samples, journeys and status survive. Upgrade directly from any of them; there is no need to step through intermediate releases.
+- Every published release since v0.1.0-alpha.3 is upgraded to the current build in CI. The test checks that definitions, earlier revisions and their digests, samples, journeys and status survive, that a local account still signs in with the same password, that the access audit keeps its entries, and that every migration is recorded once. Upgrade directly from any of them; there is no need to step through intermediate releases.
 
 - Do not run old and new collecting processes simultaneously. The normal [Kubernetes reference](kubernetes.md) uses `Recreate`, and the native service upgrade replaces one stopped process.
 - Reference: PostgreSQL's [pg_dump](https://www.postgresql.org/docs/17/app-pgdump.html) and [pg_restore](https://www.postgresql.org/docs/17/app-pgrestore.html) documentation.

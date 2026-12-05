@@ -65,7 +65,7 @@ func TestRealOperatorRuleSelectors(t *testing.T) {
 	for i := range fixtures {
 		f := &fixtures[i]
 		slo := model.SLO{ID: f.id, Source: "production", Project: "acceptance", Service: "api", Name: f.id, Target: .999, WindowSeconds: 60, StepSeconds: 1, GoodQuery: "vector(99)", TotalQuery: "vector(100)", Policy: &model.Policy{ShortWindowSeconds: 2, LongWindowSeconds: 4, BurnRate: 2, ForSeconds: 2, MinCoverage: 1}}
-		resource, err := operator.PrometheusRule(model.DefinitionFromSLO(slo), "acceptance", f.namespace, "", map[string]string{"nines-test-rule": f.label}, 3)
+		resource, err := operator.PrometheusRule(model.DefinitionFromSLO(slo), "acceptance", f.namespace, "", "", map[string]string{"nines-test-rule": f.label}, 3)
 		if err != nil {
 			t.Fatal(err)
 		}

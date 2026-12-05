@@ -209,7 +209,7 @@ func TestCollectorOnlyStartupSkipsUnrelatedWorkersAndModels(t *testing.T) {
 		t.Setenv(key, "")
 	}
 	t.Setenv("INTENT_MODEL_PROVIDER", "invalid-provider")
-	runtimes, err := initTenantsWithOptions(context.Background(), "", false, true, "", false, true)
+	runtimes, err := initTenantsWithOptions(context.Background(), "", false, true, "", false, true, "")
 	if err != nil {
 		t.Fatal(err)
 	}

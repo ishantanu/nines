@@ -96,9 +96,11 @@ type Manager struct {
 	DynamicTarget func(string) (Target, bool)
 	BeforeWrite   func() error // Optional lease/authorization guard immediately before external writes.
 	OwnerUID      string       // Optional Kubernetes resource ownership fence. Empty preserves API/CLI behavior.
-	Tenant        string
-	Targets       map[string]Target
-	mu            sync.Mutex
+	// Link optionally returns the SLO's portal page for alert annotations.
+	Link    func(model.SLO) string
+	Tenant  string
+	Targets map[string]Target
+	mu      sync.Mutex
 }
 
 func (m *Manager) Plan(s model.SLO) (Plan, error) {
@@ -145,6 +147,9 @@ func (m *Manager) PlanContext(ctx context.Context, s model.SLO) (Plan, error) {
 	}
 	if err != nil {
 		return Plan{}, err
+	}
+	if m.Link != nil {
+		group = Linked(group, m.Link(s))
 	}
 	b, err := yaml.Marshal(File{Groups: []Group{group}})
 	if err != nil {

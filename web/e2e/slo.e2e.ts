@@ -21,6 +21,8 @@ test("a person defines an SLO, reads its status and budget, and meets a conflict
   page,
   request,
 }) => {
+  // It may wait up to 40 seconds for the start of a minute.
+  test.setTimeout(120_000);
   await signIn(page, admin);
   await page.goto(`/tenants/${tenant}/slos`);
   await page.getByRole("button", { name: "Define objective" }).first().click();
@@ -32,7 +34,11 @@ test("a person defines an SLO, reads its status and budget, and meets a conflict
   await dialog.getByRole("button", { name: "Apply definition" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // An hour of complete minutes, 999 of 1000 requests good.
+  // An hour of complete minutes, 999 of 1000 requests good. The window moves
+  // on at each minute, so start early in one: the status below must be read
+  // before the next minute leaves the oldest sample outside the window.
+  const intoMinute = Date.now() % 60_000;
+  if (intoMinute > 20_000) await page.waitForTimeout(60_500 - intoMinute);
   const now = Math.floor(Date.now() / 60_000) * 60_000;
   const samples = Array.from({ length: 60 }, (_, i) => ({
     time: new Date(now - (60 - i) * 60_000).toISOString(),
