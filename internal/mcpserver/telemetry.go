@@ -69,8 +69,7 @@ func addTelemetryOperations(s *mcp.Server, a *apiClient) {
 		out := contextOutput[v1.IntentEvidence]{Tenant: a.tenant}
 		if err != nil {
 			out.Error = contextProblem(err)
-			body, _ := json.Marshal(out)
-			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}, out, nil
+			return errorResult(out), out, nil
 		}
 		out.Data = &data
 		return nil, out, nil
@@ -81,8 +80,7 @@ func addTelemetryOperations(s *mcp.Server, a *apiClient) {
 		out := contextOutput[v1.IntentCandidateDiscovery]{Tenant: a.tenant}
 		if err != nil {
 			out.Error = contextProblem(err)
-			body, _ := json.Marshal(out)
-			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}, out, nil
+			return errorResult(out), out, nil
 		}
 		out.Data = &data
 		return nil, out, nil
@@ -105,7 +103,7 @@ func addTelemetryOperations(s *mcp.Server, a *apiClient) {
 		value, err := telemetryRead[v1.IntentDraft](ctx, a, http.MethodPost, "/api/intents/draft", in)
 		if err != nil {
 			out.Error = contextProblem(err)
-			return &mcp.CallToolResult{IsError: true}, out, nil
+			return errorResult(out), out, nil
 		}
 		out.Data = &value
 		return nil, out, nil
