@@ -520,6 +520,15 @@ async function request<T>(
   token: string,
   options: RequestInit = {},
 ): Promise<T> {
+  return (await requestPage<T>(path, token, options)).data;
+}
+// requestPage also returns the next page's path from a Link: rel="next"
+// header, which list endpoints send while more items remain.
+async function requestPage<T>(
+  path: string,
+  token: string,
+  options: RequestInit = {},
+): Promise<{ data: T; next: string | null }> {
   options.signal?.throwIfAborted();
   const headers = new Headers(options.headers);
   if (options.body && !headers.has("Content-Type"))
@@ -553,7 +562,16 @@ async function request<T>(
   }
   const result = (await response.json()) as T;
   options.signal?.throwIfAborted();
-  return result;
+  return { data: result, next: nextLink(response.headers?.get?.("Link")) };
+}
+// nextLink reads the rel="next" target of a Link header. Only same-origin API
+// paths are followed.
+export function nextLink(header: string | null | undefined): string | null {
+  for (const part of (header ?? "").split(",")) {
+    const match = /^\s*<([^>]*)>\s*;\s*rel="?next"?\s*$/.exec(part);
+    if (match && match[1].startsWith("/api/")) return match[1];
+  }
+  return null;
 }
 export function discoverTenants(
   token: string,
@@ -576,13 +594,42 @@ export function api<T>(
     : scope.signal;
   return request<T>(path, scope.token, { ...options, headers, signal });
 }
+// apiAll reads every page of a list endpoint by following its next links. Each
+// request is bounded on the server; the portal still needs the whole list for
+// tenant-wide counts.
+export async function apiAll<T>(
+  path: string,
+  scope: RequestScope,
+  options: RequestInit = {},
+): Promise<T[]> {
+  const headers = new Headers(options.headers);
+  headers.set("X-Nines-Tenant", scope.tenant);
+  if (!scope.token && scope.csrfToken)
+    headers.set("X-CSRF-Token", scope.csrfToken);
+  const signal = options.signal
+    ? AbortSignal.any([scope.signal, options.signal])
+    : scope.signal;
+  const out: T[] = [];
+  let next: string | null = path;
+  for (let pages = 0; next; pages++) {
+    if (pages >= 1000) throw new Error(`Too many pages from ${path}`);
+    const page: { data: T[]; next: string | null } = await requestPage<T[]>(
+      next,
+      scope.token,
+      { ...options, headers, signal },
+    );
+    out.push(...page.data);
+    next = page.next;
+  }
+  return out;
+}
 export async function loadData(
   scope: RequestScope,
   signal: AbortSignal,
 ): Promise<Data> {
   const [journeys, objectives, events, workspace] = await Promise.all([
-    api<Journey[]>("/api/journeys", scope, { signal }),
-    api<Objective[]>("/api/slos", scope, { signal }),
+    apiAll<Journey>("/api/journeys", scope, { signal }),
+    apiAll<Objective>("/api/slos", scope, { signal }),
     api<Delivery[]>("/api/events", scope, { signal }),
     api<Workspace>("/api/workspace", scope, { signal }),
   ]);

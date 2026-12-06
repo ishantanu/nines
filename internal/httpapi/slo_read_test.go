@@ -22,7 +22,23 @@ type observedReadStore struct {
 	store.Store
 	reads        atomic.Int64
 	lists        atomic.Int64
+	pages        atomic.Int64
 	changeOnRead bool
+}
+
+// ReadPage simulates a definition saved while the inventory is read: the
+// page's records carry the new definition, and status must be computed from
+// the same records rather than a separate read.
+func (s *observedReadStore) ReadPage(ctx context.Context, after string, limit int) ([]model.Record, error) {
+	s.pages.Add(1)
+	records, err := s.Store.ReadPage(ctx, after, limit)
+	for i := range records {
+		if s.changeOnRead {
+			records[i].SLO.Target = .8
+			records[i].SLO.Revision = 2
+		}
+	}
+	return records, err
 }
 
 func (s *observedReadStore) Read(ctx context.Context, id string) (model.Record, error) {
@@ -121,7 +137,8 @@ func TestInventoryPairsCurrentDefinitionWithMatchingStatus(t *testing.T) {
 	if w.Code != 200 || len(got) != 1 || got[0].SLO.Revision != 2 || got[0].SLO.Target != .8 || got[0].Status.BudgetAllowed == nil || math.Abs(*got[0].Status.BudgetAllowed-20) > 1e-9 {
 		t.Fatal(w.Code, got)
 	}
-	if st.reads.Load() != 1 || st.lists.Load() != 1 {
-		t.Fatal("unnecessary reads")
+	// One batched page read: no inventory scan and no read per SLO.
+	if st.pages.Load() != 1 || st.reads.Load() != 0 || st.lists.Load() != 0 {
+		t.Fatal("unnecessary reads", st.pages.Load(), st.reads.Load(), st.lists.Load())
 	}
 }

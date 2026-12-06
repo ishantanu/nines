@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-layout";
 import {
+  apiAll,
   api,
   canEdit,
   type RequestScope,
@@ -75,7 +76,7 @@ export function ManifestEditor({
       setObjectives([]);
       setLoading(true);
       setLoadError("");
-      api<Objective[]>("/api/slos", scope, { signal: c.signal })
+      apiAll<Objective>("/api/slos", scope, { signal: c.signal })
         .then((rows) => {
           if (!c.signal.aborted) setObjectives(rows.map((row) => row.slo));
         })

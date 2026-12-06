@@ -23,6 +23,7 @@ import (
 	"github.com/ishantanu/nines/internal/service"
 	"github.com/ishantanu/nines/internal/tenancy"
 	"github.com/ishantanu/nines/internal/workflow"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type Server struct {
@@ -220,7 +221,7 @@ func newSingle(s *service.Service, log *slog.Logger, workflows *workflow.Service
 		api.HandleFunc("POST /api/journeys/{id}/runs", a.journeyRun)
 		api.HandleFunc("GET /api/slos/{id}/journeys", a.sloJourneys)
 	}
-	mux.Handle("/api/", api)
+	mux.Handle("/api/", withDeadline(api, log))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a.requests.Add(1)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -253,12 +254,26 @@ func (a *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		write(w, 409, map[string]string{"error": err.Error()})
 	case errors.Is(err, model.ErrUnavailable):
 		write(w, 503, map[string]string{"error": err.Error()})
+	case databaseBusy(err):
+		// A statement or lock wait reached the database's limit: the request
+		// is safe to retry once the contention passes.
+		a.Log.WarnContext(r.Context(), "database limit reached", "error", err)
+		w.Header().Set("Retry-After", "1")
+		write(w, 503, map[string]string{"error": "the database is busy; retry the request"})
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		w.Header().Set("Retry-After", "1")
 		write(w, 504, map[string]string{"error": "request canceled or timed out"})
 	default:
 		a.Log.ErrorContext(r.Context(), "API operation failed", "error", err)
 		write(w, 500, map[string]string{"error": "operation failed"})
 	}
+}
+
+// databaseBusy reports whether err is the database cancelling a statement at
+// statement_timeout (57014) or giving up a lock wait at lock_timeout (55P03).
+func databaseBusy(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && (pg.Code == "57014" || pg.Code == "55P03")
 }
 func decode(w http.ResponseWriter, r *http.Request, v any) error { return decodeLimit(w, r, v, 2<<20) }
 func decodeLimit(w http.ResponseWriter, r *http.Request, v any, limit int64) error {
@@ -282,19 +297,18 @@ func decodeLimit(w http.ResponseWriter, r *http.Request, v any, limit int64) err
 	return nil
 }
 func (a *Server) list(w http.ResponseWriter, r *http.Request) {
-	configs, err := a.Service.Store.List(r.Context())
+	after, limit, err := page(r)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	out := make([]service.SLOView, 0, len(configs))
-	for _, s := range configs {
-		view, err := a.Service.ReadSLO(r.Context(), s.ID)
-		if err != nil {
-			a.fail(w, r, err)
-			return
-		}
-		out = append(out, view)
+	out, err := a.Service.ListSLOs(r.Context(), after, limit)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if len(out) > 0 {
+		nextPage(w, r, len(out), limit, out[len(out)-1].SLO.ID)
 	}
 	write(w, 200, out)
 }

@@ -317,3 +317,39 @@ func TestExperimentalFieldsInStableSchemasAreMarked(t *testing.T) {
 		}
 	}
 }
+
+// The paged list operations declare their limit and cursor parameters and the
+// Link header that names the next page.
+func TestListOperationsDeclarePaging(t *testing.T) {
+	raw, err := os.ReadFile("v1alpha1.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Paths map[string]map[string]struct {
+			OperationID string `yaml:"operationId"`
+			Parameters  []struct {
+				Ref string `yaml:"$ref"`
+			} `yaml:"parameters"`
+			Responses map[string]struct {
+				Headers map[string]any `yaml:"headers"`
+			} `yaml:"responses"`
+		} `yaml:"paths"`
+	}
+	if err = yaml.Unmarshal(raw, &spec); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/api/slos", "/api/journeys"} {
+		op := spec.Paths[path]["get"]
+		refs := map[string]bool{}
+		for _, p := range op.Parameters {
+			refs[p.Ref] = true
+		}
+		if !refs["#/components/parameters/PageLimit"] || !refs["#/components/parameters/PageCursor"] {
+			t.Errorf("%s does not declare limit and cursor: %v", op.OperationID, refs)
+		}
+		if _, ok := op.Responses["200"].Headers["Link"]; !ok {
+			t.Errorf("%s does not declare the Link header", op.OperationID)
+		}
+	}
+}

@@ -83,6 +83,8 @@ func TestResponsesConformToTheContract(t *testing.T) {
 
 	for route, want := range map[string]map[string]any{
 		"/api/slos":                                            {"type": "array", "items": ref("SLOView")},
+		"/api/slos?limit=1":                                    {"type": "array", "items": ref("SLOView")},
+		"/api/journeys?limit=1":                                {"type": "array", "items": ref("JourneyView")},
 		"/api/slos/checkout":                                   ref("SLOView"),
 		"/api/slos/checkout/status":                            ref("Snapshot"),
 		"/api/slos/checkout/quality":                           ref("MeasurementQuality"),

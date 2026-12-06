@@ -1,7 +1,9 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   api,
+  apiAll,
   createTenantSession,
+  nextLink,
   discoverTenants,
   loadData,
   healthOf,
@@ -248,4 +250,36 @@ it("does not trigger a recursive authentication refresh when tenant discovery re
     discoverTenants("expired-token", new AbortController().signal),
   ).rejects.toMatchObject({ status: 401 });
   expect(dispatchEvent).not.toHaveBeenCalled();
+});
+
+describe("list pages", () => {
+  it("follows next links until the last page, keeping the tenant scope", async () => {
+    const pages: Record<string, Response> = {
+      "/api/slos": new Response('[{"id":1},{"id":2}]', {
+        headers: { Link: '</api/slos?cursor=Mg&limit=2>; rel="next"' },
+      }),
+      "/api/slos?cursor=Mg&limit=2": new Response('[{"id":3}]'),
+    };
+    const fetcher = vi.fn((path: string) => Promise.resolve(pages[path]));
+    vi.stubGlobal("fetch", fetcher);
+    const scope = createTenantSession("token", "alpha", "owner");
+    expect(await apiAll<{ id: number }>("/api/slos", scope)).toEqual([
+      { id: 1 },
+      { id: 2 },
+      { id: 3 },
+    ]);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const headers = new Headers(
+      (fetcher.mock.calls[1] as unknown as [string, RequestInit])[1].headers,
+    );
+    expect(headers.get("X-Nines-Tenant")).toBe("alpha");
+  });
+  it("reads only same-origin API next links", () => {
+    expect(nextLink('</api/slos?cursor=x>; rel="next"')).toBe(
+      "/api/slos?cursor=x",
+    );
+    expect(nextLink('<https://evil.example/api>; rel="next"')).toBeNull();
+    expect(nextLink('</api/slos?cursor=x>; rel="prev"')).toBeNull();
+    expect(nextLink(null)).toBeNull();
+  });
 });

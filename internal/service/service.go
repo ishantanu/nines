@@ -146,6 +146,30 @@ func (s *Service) ReadSLO(ctx context.Context, id string) (SLOView, error) {
 	if err != nil {
 		return SLOView{}, err
 	}
+	return s.viewFromRecord(ctx, r)
+}
+
+// ListSLOs returns up to limit SLO views in ID order after the given ID. The
+// records come from one batched store read, and burn records are read once
+// for the whole page, so a page costs a fixed number of queries.
+func (s *Service) ListSLOs(ctx context.Context, after string, limit int) ([]SLOView, error) {
+	records, err := s.Store.ReadPage(ctx, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	ctx = withIncidentList(ctx)
+	out := make([]SLOView, 0, len(records))
+	for _, r := range records {
+		view, err := s.viewFromRecord(ctx, r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, view)
+	}
+	return out, nil
+}
+
+func (s *Service) viewFromRecord(ctx context.Context, r model.Record) (SLOView, error) {
 	status, err := s.statusFromRecord(r, time.Time{})
 	if err != nil {
 		return SLOView{}, err

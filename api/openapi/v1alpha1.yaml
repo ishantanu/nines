@@ -336,12 +336,17 @@ paths:
     get:
       operationId: listSLOs
       summary: List SLOs
-      description: ''
+      description: A page of SLO definitions with current status, in ID order. Follow the Link header for the next page.
       parameters:
         - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/PageCursor'
       responses:
         '200':
-          description: Successful response
+          description: One page in ID order. While more items remain, the Link header names the next page.
+          headers:
+            Link:
+              $ref: '#/components/headers/NextPage'
           content:
             application/json:
               schema:
@@ -2272,12 +2277,17 @@ paths:
     get:
       operationId: listJourneys
       summary: List critical user journeys
-      description: Each journey with its health, derived from its linked SLOs. Health describes configuration and SLO state, not measured end-to-end journey success.
+      description: A page of journeys in ID order, each with its health derived from its linked SLOs. Health describes configuration and SLO state, not measured end-to-end journey success. Follow the Link header for the next page.
       parameters:
         - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/PageCursor'
       responses:
         '200':
-          description: Successful response
+          description: One page in ID order. While more items remain, the Link header names the next page.
+          headers:
+            Link:
+              $ref: '#/components/headers/NextPage'
           content:
             application/json:
               schema:
@@ -4524,7 +4534,29 @@ components:
       type: http
       scheme: bearer
       description: Nines API key or CLI session token. Browser session authentication is outside this profile.
+  headers:
+    NextPage:
+      description: 'Present while more items remain: <path?limit=N&cursor=C>; rel="next" (RFC 8288). The cursor is opaque.'
+      schema:
+        type: string
   parameters:
+    PageLimit:
+      name: limit
+      in: query
+      required: false
+      description: Items per page, 1 to 500. Default 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 100
+    PageCursor:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque cursor from the previous page's Link header. An invalid cursor returns 400.
+      schema:
+        type: string
     Tenant:
       name: X-Nines-Tenant
       in: header

@@ -50,6 +50,7 @@ import {
   Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import {
   Select,
   SelectContent,
@@ -1087,6 +1088,23 @@ function TenantWorkspace({
               onCollapsedChange: toggleSidebar,
               hasButton: true,
             }}
+            footerIcons={
+              <IconButton
+                variant="ghost"
+                label={
+                  darkMode ? "Switch to light mode" : "Switch to dark mode"
+                }
+                tooltip={darkMode ? "Light mode" : "Dark mode"}
+                icon={
+                  darkMode ? (
+                    <Sun aria-hidden="true" />
+                  ) : (
+                    <Moon aria-hidden="true" />
+                  )
+                }
+                onClick={onToggleTheme}
+              />
+            }
             footer={
               <SideNavItem
                 label="Documentation"
@@ -1472,11 +1490,11 @@ function TenantWorkspace({
                             onChange={(e) => setQuery(e.target.value)}
                           />
                         </div>
-                        <span className="hidden whitespace-nowrap text-xs text-muted-foreground sm:block">
-                          {page === "objectives"
-                            ? "Sorted by remaining budget"
-                            : `${shown.length} journeys`}
-                        </span>
+                        {page === "objectives" ? null : (
+                          <span className="hidden whitespace-nowrap text-xs text-muted-foreground sm:block">
+                            {`${shown.length} journeys`}
+                          </span>
+                        )}
                       </div>
                     ) : null}
                     {page === "burns" ? (

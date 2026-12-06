@@ -36,15 +36,31 @@ These operations use the versioned Nines JSON protocol and shared Go DTOs. They 
 
 | Method and path                   | Purpose                                                       |
 | --------------------------------- | ------------------------------------------------------------- |
-| `GET /api/slos`                   | List SLOs in the selected tenant.                             |
+| `GET /api/slos`                   | List a page of SLOs in the selected tenant.                   |
 | `GET /api/slos/{id}`              | Read an SLO.                                                  |
 | `GET /api/slos/{id}/manifest`     | Read its YAML manifest and revision ETag.                     |
 | `GET /api/slos/{id}/status`       | Read calculated status. Missing data is not a healthy result. |
 | `GET /api/slos/{id}/integration`  | Inspect collection, rule destination and runtime evidence.    |
 | `GET /api/slos/{id}/revisions`    | List archived definition revisions.                           |
-| `GET /api/journeys`               | List critical user journeys.                                  |
+| `GET /api/journeys`               | List a page of critical user journeys.                        |
 | `GET /api/journeys/{id}/manifest` | Read a journey manifest.                                      |
 | `GET /api/slo-templates`          | List available SLO templates.                                 |
+
+### Pages
+
+`GET /api/slos` and `GET /api/journeys` return a JSON array of up to 100 items in ID order. Set `limit` (1 to 500) to change the page size. While more items remain, the response has a `Link` header naming the next page, as in RFC 8288:
+
+```http
+Link: </api/slos?cursor=Y2hlY2tvdXQ&limit=100>; rel="next"
+```
+
+Request that path for the next page, and stop when a response has no `Link` header. The cursor is opaque and stays valid while items are added or removed: no item appears twice, and an item present throughout the listing appears once. An invalid `limit` or `cursor` returns `400`. `GET /api/resources/search`, `GET /api/topology/resources` and `GET /api/audit` page with a `nextCursor` field instead.
+
+Each SLO page is read in a fixed number of database queries, however many items it holds.
+
+### Timeouts
+
+Each request has a 30-second server-side deadline (`NINES_REQUEST_TIMEOUT`), and a few long operations have their own longer budgets. A request that reaches its deadline returns `504`, and one cut off by a database statement or lock limit returns `503`; both carry `Retry-After: 1` and are safe to retry for reads. See [configuration](configuration.md#demo-and-persistent-server).
 
 ## Validate, plan and apply YAML
 

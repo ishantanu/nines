@@ -95,10 +95,10 @@ test("cards bound the displayed inventory and retain table navigation and lifecy
     await click("Table");
     expect(host.querySelectorAll("tbody tr")).toHaveLength(1);
     expect(host.querySelector('[data-slot="slo-metric-card"]')).toBeNull();
-    await click("Archived objectives");
+    await click("Archived");
     expect(host.textContent).toContain("No objectives match this view.");
     await click("Cards");
-    await click("Active objectives");
+    await click("Active");
     const { default: axe } = await import("axe-core");
     const result = await axe.run(host, {
       rules: {

@@ -63,7 +63,9 @@ func New(c Config) (*mcp.Server, error) {
 	})
 	get := func(ctx context.Context, path string) (any, error) { return a.request(ctx, http.MethodGet, path, nil) }
 	register(s, a, "workspace", "Read the configured tenant and its metric source configuration.", true, func(ctx context.Context, _ emptyInput) (any, error) { return get(ctx, "/api/workspace") })
-	register(s, a, "list_slos", "Legacy full SLO inventory. Prefer search_resources and slo_context for bounded discovery and evidence.", true, func(ctx context.Context, _ emptyInput) (any, error) { return get(ctx, "/api/slos") })
+	register(s, a, "list_slos", "List a page of SLO definitions with current status, as {items, nextCursor}; pass nextCursor back for the next page. Prefer search_resources and slo_context for bounded discovery and evidence.", true, func(ctx context.Context, in listInput) (any, error) {
+		return a.listPage(ctx, "/api/slos", in.Cursor, in.Limit)
+	})
 	register(s, a, "get_slo", "Read one SLO definition and current status from the same stored record, without downloading the tenant inventory.", true, idRead(get, "/api/slos/", ""))
 	register(s, a, "slo_status", "Read event-weighted reliability, budget, coverage and alert status. Partial or missing coverage must not be described as healthy.", true, func(ctx context.Context, in statusInput) (any, error) {
 		if err := validID(in.ID); err != nil {
@@ -80,7 +82,9 @@ func New(c Config) (*mcp.Server, error) {
 		return get(ctx, path)
 	})
 	register(s, a, "slo_journeys", "Find CUJs referencing an SLO; references are tenant-local.", true, idRead(get, "/api/slos/", "/journeys"))
-	register(s, a, "list_journeys", "Legacy full CUJ inventory. Prefer search_resources and journey_context for bounded reads. Component SLOs do not measure end-to-end success.", true, func(ctx context.Context, _ emptyInput) (any, error) { return get(ctx, "/api/journeys") })
+	register(s, a, "list_journeys", "List a page of CUJs with linked SLO health, as {items, nextCursor}; pass nextCursor back for the next page. Prefer search_resources and journey_context for bounded reads. Component SLOs do not measure end-to-end success.", true, func(ctx context.Context, in listInput) (any, error) {
+		return a.listPage(ctx, "/api/journeys", in.Cursor, in.Limit)
+	})
 	register(s, a, "get_journey", "Read a journey revision, linked SLOs and health reasons.", true, idRead(get, "/api/journeys/", ""))
 	register(s, a, "journey_history", "Read immutable journey revision history.", true, idRead(get, "/api/journeys/", "/history"))
 	register(s, a, "journey_runs", "Read observed agentic run evidence and contract verdicts.", true, idRead(get, "/api/journeys/", "/runs"))
@@ -183,7 +187,14 @@ func addResources(s *mcp.Server, a *apiClient) {
 	} {
 		uri := "nines://" + a.tenant + "/" + item.name
 		s.AddResource(&mcp.Resource{URI: uri, Name: item.name, Description: "Live " + item.name + " for tenant " + a.tenant, MIMEType: "application/json"}, func(ctx context.Context, _ *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
-			data, err := a.request(ctx, http.MethodGet, item.path, nil)
+			// Paged lists return their first page; tools read further pages.
+			var data any
+			var err error
+			if item.name == "slos" || item.name == "journeys" {
+				data, err = a.listPage(ctx, item.path, "", 0)
+			} else {
+				data, err = a.request(ctx, http.MethodGet, item.path, nil)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -235,4 +246,9 @@ func addPrompts(s *mcp.Server, a *apiClient) {
 			return &mcp.GetPromptResult{Description: item.description, Messages: []*mcp.PromptMessage{{Role: "user", Content: &mcp.TextContent{Text: text}}}}, nil
 		})
 	}
+}
+
+type listInput struct {
+	Limit  int    `json:"limit,omitempty" jsonschema:"Page size 1–100, default 25"`
+	Cursor string `json:"cursor,omitempty" jsonschema:"Opaque nextCursor from the previous page of the same list"`
 }

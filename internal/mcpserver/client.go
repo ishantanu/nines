@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -104,7 +105,54 @@ func (a *apiClient) request(ctx context.Context, method, path string, body any) 
 	return result, nil
 }
 
+// listPage reads one page of a list endpoint as {items, nextCursor}, taking
+// the next cursor from the response's Link: rel="next" header.
+func (a *apiClient) listPage(ctx context.Context, path, cursor string, limit int) (any, error) {
+	if limit < 0 || limit > 100 || len(cursor) > 2048 {
+		return nil, errors.New("limit must be 0–100 and cursor at most 2048 bytes")
+	}
+	q := url.Values{"limit": {strconv.Itoa(defaultLimit(limit))}}
+	if cursor != "" {
+		q.Set("cursor", cursor)
+	}
+	var link string
+	b, err := a.requestBytesLink(ctx, http.MethodGet, path+"?"+q.Encode(), nil, "application/json", &link)
+	if err != nil {
+		return nil, err
+	}
+	var items any
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	if d.Decode(&items) != nil || d.Decode(new(any)) != io.EOF {
+		return nil, errors.New("API returned invalid JSON")
+	}
+	page := map[string]any{"items": items}
+	if next := nextCursor(link); next != "" {
+		page["nextCursor"] = next
+	}
+	return page, nil
+}
+
+// nextCursor extracts the cursor from a Link: <...>; rel="next" header.
+func nextCursor(link string) string {
+	for _, part := range strings.Split(link, ",") {
+		target, params, ok := strings.Cut(strings.TrimSpace(part), ";")
+		if !ok || strings.TrimSpace(params) != `rel="next"` {
+			continue
+		}
+		u, err := url.Parse(strings.Trim(strings.TrimSpace(target), "<>"))
+		if err == nil {
+			return u.Query().Get("cursor")
+		}
+	}
+	return ""
+}
+
 func (a *apiClient) requestBytes(ctx context.Context, method, path string, body any, accept string) ([]byte, error) {
+	return a.requestBytesLink(ctx, method, path, body, accept, nil)
+}
+
+func (a *apiClient) requestBytesLink(ctx context.Context, method, path string, body any, accept string, link *string) ([]byte, error) {
 	if a.requestContext != nil {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithCancel(ctx)
@@ -167,6 +215,9 @@ func (a *apiClient) requestBytes(ctx context.Context, method, path string, body 
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil || len(b) > maxResponseBytes {
 		return nil, errors.New("API response unreadable or exceeds 4 MiB")
+	}
+	if link != nil {
+		*link = resp.Header.Get("Link")
 	}
 	return b, nil
 }

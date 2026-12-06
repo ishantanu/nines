@@ -17,7 +17,17 @@ import { ReplayLabel } from "@/components/replay-label";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { stringifyDefinition as stringify } from "@/lib/definition-yaml";
 import { definitionFromSLO } from "@/lib/definitions";
-import { ArrowLeft, ArrowUpRight, Waypoints } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  LayoutGrid,
+  Table as TableIcon,
+  Waypoints,
+} from "lucide-react";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@astryxdesign/core/SegmentedControl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -66,6 +76,62 @@ const ObjectiveCreate = lazy(() =>
 const RecordingRules = lazy(() =>
   import("./recording-rules").then((m) => ({ default: m.RecordingRules })),
 );
+export type ObjectiveSort =
+  "budget" | "burn" | "attainment" | "name" | "service";
+export const objectiveSorts: { id: ObjectiveSort; label: string }[] = [
+  { id: "budget", label: "Least budget remaining" },
+  { id: "burn", label: "Highest burn rate" },
+  { id: "attainment", label: "Lowest SLI" },
+  { id: "name", label: "Name (A–Z)" },
+  { id: "service", label: "Service (A–Z)" },
+];
+const nameOf = (o: { slo: { name: string; id: string } }) =>
+  o.slo.name || o.slo.id;
+const collator = new Intl.Collator(undefined, { numeric: true });
+// Missing data stays unknown: objectives without a value sort after those
+// with one, whatever the direction, and ties fall back to the name.
+function byValue(
+  a: number | null | undefined,
+  b: number | null | undefined,
+  dir: 1 | -1,
+) {
+  const x = a ?? null;
+  const y = b ?? null;
+  if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+  return (x - y) * dir;
+}
+export function sortObjectives<
+  T extends {
+    slo: { name: string; id: string; service: string };
+    status: {
+      budgetRemainingFraction: number | null;
+      burnRate: number | null;
+      reliability?: number | null;
+    };
+  },
+>(items: T[], sortBy: ObjectiveSort): T[] {
+  const cmp = (a: T, b: T): number => {
+    switch (sortBy) {
+      case "budget":
+        return byValue(
+          a.status.budgetRemainingFraction,
+          b.status.budgetRemainingFraction,
+          1,
+        );
+      case "burn":
+        return byValue(a.status.burnRate, b.status.burnRate, -1);
+      case "attainment":
+        return byValue(a.status.reliability, b.status.reliability, 1);
+      case "service":
+        return collator.compare(a.slo.service, b.slo.service);
+      default:
+        return 0;
+    }
+  };
+  return [...items].sort(
+    (a, b) => cmp(a, b) || collator.compare(nameOf(a), nameOf(b)),
+  );
+}
 export function Objectives({
   items,
   scope,
@@ -87,6 +153,7 @@ export function Objectives({
   const [rangeSeconds, setRangeSeconds] = useState(900);
   const [labelFilter, setLabelFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [sortBy, setSortBy] = useState<ObjectiveSort>("budget");
   const typeCounts = countSLOTypes(items.map((o) => o.slo));
   const labelOptions = [
     ...new Set(
@@ -102,128 +169,134 @@ export function Objectives({
       (!labelFilter || o.slo.labels?.[filterKey] === filterRest.join("=")) &&
       (!typeFilter || classifySLO(o.slo).primary === typeFilter),
   );
-  const sorted = [...visible].sort(
-    (a, b) =>
-      (a.status.budgetRemainingFraction ?? Infinity) -
-      (b.status.budgetRemainingFraction ?? Infinity),
-  );
+  const sorted = sortObjectives(visible, sortBy);
   const pages = Math.max(1, Math.ceil(sorted.length / 12));
   const currentPage = Math.min(page, pages - 1);
   // Cards and table share one page; filters and view changes return to the
-  // first page, and the most exhausted budgets come first.
+  // first page. By default the most exhausted budgets come first.
   const shown = sorted.slice(currentPage * 12, (currentPage + 1) * 12);
   return (
     <section aria-label="Service level objectives" className="space-y-4">
       <div>
         <div
-          className="flex flex-wrap gap-2 border-b px-4 py-3"
-          role="group"
-          aria-label="Objective lifecycle filter"
+          className="objective-toolbar"
+          role="toolbar"
+          aria-label="Objective view"
         >
-          <Button
-            variant={archived ? "ghost" : "secondary"}
-            aria-pressed={!archived}
-            onClick={() => {
-              setArchived(false);
-              setPage(0);
-            }}
-          >
-            Active objectives
-          </Button>
-          <Button
-            variant={archived ? "secondary" : "ghost"}
-            aria-pressed={archived}
-            onClick={() => {
-              setArchived(true);
-              setPage(0);
-            }}
-          >
-            Archived objectives
-          </Button>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 py-3">
-          <div
-            role="group"
-            aria-label="Objective display"
-            className="flex gap-1"
-          >
-            <Button
-              variant={view === "cards" ? "secondary" : "outline"}
-              aria-pressed={view === "cards"}
-              onClick={() => setView("cards")}
+          <div className="objective-toolbar-group">
+            <SegmentedControl
+              label="Objective lifecycle"
+              size="sm"
+              value={archived ? "archived" : "active"}
+              onChange={(v) => {
+                setArchived(v === "archived");
+                setPage(0);
+              }}
             >
-              Cards
-            </Button>
-            <Button
-              variant={view === "table" ? "secondary" : "outline"}
-              aria-pressed={view === "table"}
-              onClick={() => setView("table")}
-            >
-              Table
-            </Button>
+              <SegmentedControlItem value="active" label="Active" />
+              <SegmentedControlItem value="archived" label="Archived" />
+            </SegmentedControl>
+            {typeCounts.size > 1 ? (
+              <div className="w-48">
+                <NativeSelect
+                  id="objective-type-filter"
+                  aria-label="Filter by SLO type"
+                  value={
+                    typeCounts.has(typeFilter as SLOTypeId) ? typeFilter : ""
+                  }
+                  onChange={(e) => {
+                    setTypeFilter(e.target.value);
+                    setPage(0);
+                  }}
+                >
+                  <option value="">All SLO types</option>
+                  {[...typeCounts].map(([id, n]) => (
+                    <option key={id} value={id}>
+                      {sloType(id).name} ({n})
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+            ) : null}
+            {labelOptions.length ? (
+              <div className="w-48">
+                <NativeSelect
+                  id="objective-label-filter"
+                  aria-label="Filter by label"
+                  value={labelOptions.includes(labelFilter) ? labelFilter : ""}
+                  onChange={(e) => {
+                    setLabelFilter(e.target.value);
+                    setPage(0);
+                  }}
+                >
+                  <option value="">All labels</option>
+                  {labelOptions.map((o) => (
+                    <option key={o} value={o}>
+                      {o.replace("=", ": ")}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+            ) : null}
           </div>
-          {typeCounts.size > 1 ? (
-            <div className="w-56">
-              <Label htmlFor="objective-type-filter" className="sr-only">
-                Filter by SLO type
+          <div className="objective-toolbar-group">
+            <div className="flex items-center gap-2 text-sm">
+              <Label
+                htmlFor="objective-sort"
+                className="whitespace-nowrap text-muted-foreground"
+              >
+                Sort by
               </Label>
-              <NativeSelect
-                id="objective-type-filter"
-                value={
-                  typeCounts.has(typeFilter as SLOTypeId) ? typeFilter : ""
-                }
-                onChange={(e) => {
-                  setTypeFilter(e.target.value);
-                  setPage(0);
-                }}
-              >
-                <option value="">All SLO types</option>
-                {[...typeCounts].map(([id, n]) => (
-                  <option key={id} value={id}>
-                    {sloType(id).name} ({n})
-                  </option>
-                ))}
-              </NativeSelect>
+              <div className="w-52">
+                <NativeSelect
+                  id="objective-sort"
+                  aria-label="Sort by"
+                  value={sortBy}
+                  onChange={(e) => {
+                    setSortBy(e.target.value as ObjectiveSort);
+                    setPage(0);
+                  }}
+                >
+                  {objectiveSorts.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
             </div>
-          ) : null}
-          {labelOptions.length ? (
-            <div className="w-56">
-              <Label htmlFor="objective-label-filter" className="sr-only">
-                Filter by label
-              </Label>
-              <NativeSelect
-                id="objective-label-filter"
-                value={labelOptions.includes(labelFilter) ? labelFilter : ""}
-                onChange={(e) => {
-                  setLabelFilter(e.target.value);
-                  setPage(0);
-                }}
-              >
-                <option value="">All labels</option>
-                {labelOptions.map((o) => (
-                  <option key={o} value={o}>
-                    {o.replace("=", ": ")}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-          ) : null}
-          {view === "cards" && (
-            <label className="flex items-center gap-2 text-sm">
-              Trend range
-              <NativeSelect
-                aria-label="SLO card trend range"
-                className="h-11 rounded border bg-background px-3"
-                value={rangeSeconds}
-                onChange={(e) => setRangeSeconds(Number(e.target.value))}
-              >
-                <option value={900}>Last 15 minutes</option>
-                <option value={3600}>Last hour</option>
-                <option value={21600}>Last 6 hours</option>
-                <option value={86400}>Last 24 hours</option>
-              </NativeSelect>
-            </label>
-          )}
+            {view === "cards" ? (
+              <div className="w-40">
+                <NativeSelect
+                  aria-label="SLO card trend range"
+                  value={rangeSeconds}
+                  onChange={(e) => setRangeSeconds(Number(e.target.value))}
+                >
+                  <option value={900}>Last 15 minutes</option>
+                  <option value={3600}>Last hour</option>
+                  <option value={21600}>Last 6 hours</option>
+                  <option value={86400}>Last 24 hours</option>
+                </NativeSelect>
+              </div>
+            ) : null}
+            <SegmentedControl
+              label="Objective display"
+              size="sm"
+              value={view}
+              onChange={(v) => setView(v as "cards" | "table")}
+            >
+              <SegmentedControlItem
+                value="cards"
+                label="Cards"
+                icon={<LayoutGrid aria-hidden="true" />}
+              />
+              <SegmentedControlItem
+                value="table"
+                label="Table"
+                icon={<TableIcon aria-hidden="true" />}
+              />
+            </SegmentedControl>
+          </div>
         </div>
         {view === "cards" ? (
           <>

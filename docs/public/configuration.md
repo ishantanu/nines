@@ -12,6 +12,8 @@ See the [deployment guides](deployment.md) for container, Linux, Kubernetes, ide
   - Use a URL-safe PostgreSQL password in the Compose example because it is interpolated into a connection URL.
   - Back up the volume before changing or upgrading data handling.
   - Nines does not promise zero-downtime upgrades yet.
+  - Every database connection limits a statement to 15 seconds (`statement_timeout`), a lock wait to 5 seconds (`lock_timeout`) and an idle open transaction to 30 seconds (`idle_in_transaction_session_timeout`), so a runaway query cannot hold one of a tenant's few connections. Set a parameter of the same name in `DATABASE_URL` to change one, for example `?statement_timeout=60s`. Schema migrations and tenant deletion run without these limits. A request cut off by them returns `503` with `Retry-After: 1`.
+  - Each API request has a 30-second deadline; set `NINES_REQUEST_TIMEOUT` (a duration from `1s` to under `3m`, such as `45s`) to change it. At the deadline, the request's database statements and provider calls are cancelled, the request returns `504` with `Retry-After: 1`, and the server logs the route. Routes that deliberately take longer keep their own budgets: on-demand collection (about 2 minutes), Git proposals, intent backtests and intent evidence. Request headers are limited to 32 KiB.
 - Set `PROMETHEUS_URL` and optionally `PROMETHEUS_BEARER_TOKEN`, or use `MIMIR_URL`, `MIMIR_TENANT_ID` and optional Mimir authentication.
   - Do not configure both legacy primary provider modes. Sources and rule destinations are administrator-owned.
   - Configure actual metrics and selectors explicitly; the platform does not invent instrumentation.

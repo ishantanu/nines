@@ -81,6 +81,19 @@ func Validate(component string, migrations []Migration) error {
 	return nil
 }
 
+// Unbounded lifts the pool's default statement, lock and idle-transaction
+// limits for the rest of tx. Call it first in a migration transaction, before
+// waiting for the component's lock: another replica may hold that lock while a
+// long migration runs, and migrations on large databases take as long as they
+// take.
+func Unbounded(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, "SET LOCAL statement_timeout = 0; SET LOCAL lock_timeout = 0; SET LOCAL idle_in_transaction_session_timeout = 0")
+	if err != nil {
+		return fmt.Errorf("lift session limits for migration: %w", err)
+	}
+	return nil
+}
+
 // Apply runs the component's pending migrations in order within tx and records
 // each one. It refuses a database that already has migrations this binary does
 // not know, because that database was upgraded by a newer release.
