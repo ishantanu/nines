@@ -6,9 +6,10 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/ishantanu/nines/internal/observability"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/ishantanu/nines/internal/observability"
 )
 
 // A pool with the default session limits cancels a runaway statement, and a

@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	v1 "github.com/ishantanu/nines/api/v1alpha1"
 	"github.com/ishantanu/nines/internal/features"
 	"github.com/ishantanu/nines/internal/gitops"
@@ -23,7 +25,6 @@ import (
 	"github.com/ishantanu/nines/internal/service"
 	"github.com/ishantanu/nines/internal/tenancy"
 	"github.com/ishantanu/nines/internal/workflow"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type Server struct {
