@@ -52,6 +52,9 @@ func NewPostgres(ctx context.Context, url string) (*Postgres, error) {
 		p.Close()
 		return nil, err
 	}
+	if err = migrations.Unbounded(ctx, tx); err != nil {
+		return fail(err)
+	}
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", schema); err != nil {
 		return fail(err)
 	}

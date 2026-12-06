@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import {
+  apiAll,
   api,
   canEdit,
   message,
@@ -356,7 +357,7 @@ export function TestRun({
     listIncidents(scope, controller.signal)
       .then((list) => setBurns(list.slice(0, 20)))
       .catch(() => setBurns([]));
-    api<Objective[]>("/api/slos", scope, { signal: controller.signal })
+    apiAll<Objective>("/api/slos", scope, { signal: controller.signal })
       .then((list) => setObjectives(list.map((o) => o.slo.id)))
       .catch(() => setObjectives([]));
     return () => controller.abort();

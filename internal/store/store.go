@@ -13,6 +13,9 @@ type Store interface {
 	Create(context.Context, model.SLO) error
 	List(context.Context) ([]model.SLO, error)
 	Read(context.Context, string) (model.Record, error)
+	// ReadPage returns up to limit records in ID order after the given ID,
+	// in a fixed number of database queries.
+	ReadPage(ctx context.Context, after string, limit int) ([]model.Record, error)
 	Update(context.Context, string, func(*model.Record) error) error
 	Deliveries(context.Context) ([]model.Delivery, error)
 	Claim(context.Context, time.Time, time.Duration) (*model.Delivery, error)

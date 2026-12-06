@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/ishantanu/nines/internal/observability"
+	"github.com/ishantanu/nines/internal/schema"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -79,6 +80,13 @@ func DeleteTenantData(ctx context.Context, base, id string) error {
 		return err
 	}
 	defer pool.Close()
-	_, err = pool.Exec(ctx, "DROP SCHEMA IF EXISTS "+pgx.Identifier{tenantSchema(config, id)}.Sanitize()+" CASCADE")
-	return err
+	// Dropping a large tenant's schema can outlast the default statement
+	// limit, so it runs without one, like a migration.
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if err := schema.Unbounded(ctx, tx); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, "DROP SCHEMA IF EXISTS "+pgx.Identifier{tenantSchema(config, id)}.Sanitize()+" CASCADE")
+		return err
+	})
 }

@@ -59,6 +59,33 @@ func (m *Memory) List(ctx context.Context) ([]model.SLO, error) {
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
 }
+
+// ReadPage returns up to limit records in ID order after the given ID.
+func (m *Memory) ReadPage(ctx context.Context, after string, limit int) ([]model.Record, error) {
+	if limit < 1 {
+		return nil, model.Invalid("page limit must be positive")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(m.records))
+	for id := range m.records {
+		if id > after {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	if len(ids) > limit {
+		ids = ids[:limit]
+	}
+	out := make([]model.Record, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, clone(m.records[id]))
+	}
+	return out, nil
+}
 func (m *Memory) Read(ctx context.Context, id string) (model.Record, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

@@ -66,18 +66,17 @@ export function WorkspaceHeader({
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-        <Badge variant="outline" className="hidden capitalize sm:inline-flex">
-          {role}
-        </Badge>
         {demo ? (
           <Badge variant="secondary">
             <ReplayLabel>Demo</ReplayLabel>
           </Badge>
         ) : null}
-        <div className="flex items-center border-l pl-2">
+        <div className="flex items-center gap-1">
+          {/* Wide screens switch the theme from the sidebar footer. */}
           <Button
             variant="ghost"
             size="icon-sm"
+            className="lg:hidden"
             onClick={onToggleTheme}
             aria-label={
               darkMode ? "Switch to light mode" : "Switch to dark mode"

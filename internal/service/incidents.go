@@ -479,7 +479,7 @@ func (s *Service) RequiredPostmortems(ctx context.Context, slo string) ([]v1.Req
 	if err != nil || !s.IncidentsEnabled {
 		return nil, err
 	}
-	list, err := st.Incidents(ctx, 200)
+	list, err := recentIncidents(ctx, st)
 	if err != nil {
 		return nil, err
 	}

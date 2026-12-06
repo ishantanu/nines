@@ -145,7 +145,7 @@ func (s *Service) OpenActionItems(ctx context.Context, slo, journey string) ([]v
 	if err != nil {
 		return nil, err
 	}
-	list, err := st.Incidents(ctx, 200)
+	list, err := recentIncidents(ctx, st)
 	if err != nil {
 		return nil, err
 	}

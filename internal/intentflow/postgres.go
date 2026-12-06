@@ -26,7 +26,10 @@ func NewPostgres(ctx context.Context, dsn string) (Repository, error) {
 		p.Close()
 		return nil, e
 	}
-	if _, e = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(88621950)`); e == nil {
+	if e = schema.Unbounded(ctx, tx); e == nil {
+		_, e = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(88621950)`)
+	}
+	if e == nil {
 		e = schema.Apply(ctx, tx, "intent", Migrations)
 	}
 	if e == nil {

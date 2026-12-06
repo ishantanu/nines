@@ -65,11 +65,31 @@ func NewPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 // not bounded by it.
 const DefaultConnectTimeout = 10 * time.Second
 
-// ConfigurePool traces a pool's statements and bounds its connection attempts.
+// DefaultSessionLimits bound how long one statement runs, how long it waits
+// for a lock and how long a transaction may sit idle, so a runaway query or an
+// abandoned transaction cannot hold one of a tenant's few pooled connections
+// indefinitely. A database URL parameter of the same name overrides each one,
+// and schema migrations lift them for their own transaction.
+var DefaultSessionLimits = map[string]string{
+	"statement_timeout":                   "15s",
+	"lock_timeout":                        "5s",
+	"idle_in_transaction_session_timeout": "30s",
+}
+
+// ConfigurePool traces a pool's statements, bounds its connection attempts and
+// applies the default session limits that the URL does not set.
 func ConfigurePool(cfg *pgxpool.Config) {
 	cfg.ConnConfig.Tracer = PGTracer{}
 	if cfg.ConnConfig.ConnectTimeout == 0 {
 		cfg.ConnConfig.ConnectTimeout = DefaultConnectTimeout
+	}
+	if cfg.ConnConfig.RuntimeParams == nil {
+		cfg.ConnConfig.RuntimeParams = map[string]string{}
+	}
+	for name, value := range DefaultSessionLimits {
+		if _, set := cfg.ConnConfig.RuntimeParams[name]; !set {
+			cfg.ConnConfig.RuntimeParams[name] = value
+		}
 	}
 }
 

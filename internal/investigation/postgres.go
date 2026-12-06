@@ -28,7 +28,10 @@ func NewPostgres(ctx context.Context, dsn string) (Repository, error) {
 	defer func() {
 		_ = tx.Rollback(context.Background())
 	}()
-	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(654239121)"); err == nil {
+	if err = schema.Unbounded(ctx, tx); err == nil {
+		_, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(654239121)")
+	}
+	if err == nil {
 		err = schema.Apply(ctx, tx, "investigation", Migrations)
 	}
 	if err == nil {

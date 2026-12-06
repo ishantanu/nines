@@ -23,6 +23,7 @@ Configure your MCP-capable client to launch the released `nines-mcp` executable.
 - The adapter reads `NINES_API_KEY`, with `API_TOKEN` as a compatibility fallback, matching CLI precedence.
   - Its server and tenant are fixed at startup; a prompt cannot supply an arbitrary provider endpoint or Mimir organization.
   - Use the server's agent role or a narrower service account for automated clients.
+- `list_slos` and `list_journeys` return one page as `{items, nextCursor}`, 25 items by default and at most 100. Pass `nextCursor` back as `cursor` for the next page. The `nines://<tenant>/slos` and `nines://<tenant>/journeys` resources return the first page. Prefer `search_resources` with `slo_context` or `journey_context` for targeted reads.
 
 ## Mutation boundaries
 

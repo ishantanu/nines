@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	v1 "github.com/ishantanu/nines/api/v1alpha1"
@@ -141,12 +142,25 @@ func (s *Service) JourneyView(ctx context.Context, r model.JourneyRevision) (Jou
 	return v, nil
 }
 func (s *Service) ListJourneys(ctx context.Context) ([]JourneyView, error) {
+	return s.ListJourneyPage(ctx, "", 0)
+}
+
+// ListJourneyPage returns up to limit journey views in ID order after the
+// given ID; a limit of 0 returns all. Definitions are read together, and only
+// the page's views, which read linked SLOs, are computed.
+func (s *Service) ListJourneyPage(ctx context.Context, after string, limit int) ([]JourneyView, error) {
 	if s.Journeys == nil {
 		return nil, model.ErrUnavailable
 	}
 	resources, err := s.Journeys.Journeys(ctx)
 	if err != nil {
 		return nil, err
+	}
+	sort.Slice(resources, func(i, j int) bool { return resources[i].Manifest.Metadata.Name < resources[j].Manifest.Metadata.Name })
+	start := sort.Search(len(resources), func(i int) bool { return resources[i].Manifest.Metadata.Name > after })
+	resources = resources[start:]
+	if limit > 0 && len(resources) > limit {
+		resources = resources[:limit]
 	}
 	out := make([]JourneyView, 0, len(resources))
 	for _, r := range resources {

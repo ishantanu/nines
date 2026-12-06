@@ -212,6 +212,14 @@
   .resource-toolbar {
     @apply mb-4 flex flex-wrap items-center justify-between gap-3;
   }
+  /* Filters on the left, ordering and display on the right; wraps on
+     narrow screens. */
+  .objective-toolbar {
+    @apply mb-4 flex flex-wrap items-center justify-between gap-3;
+  }
+  .objective-toolbar-group {
+    @apply flex flex-wrap items-center gap-2;
+  }
   .journey-option {
     @apply min-w-0 rounded-md border bg-card p-4 text-left transition-colors hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring;
   }

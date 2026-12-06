@@ -55,10 +55,18 @@ func (a *Server) journeyApply(w http.ResponseWriter, r *http.Request) {
 	write(w, 200, x)
 }
 func (a *Server) journeyList(w http.ResponseWriter, r *http.Request) {
-	x, err := a.Service.ListJourneys(r.Context())
+	after, limit, err := page(r)
 	if err != nil {
 		a.fail(w, r, err)
 		return
+	}
+	x, err := a.Service.ListJourneyPage(r.Context(), after, limit)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if len(x) > 0 {
+		nextPage(w, r, len(x), limit, x[len(x)-1].Resource.Manifest.Metadata.Name)
 	}
 	write(w, 200, x)
 }

@@ -42,6 +42,26 @@ test("many objectives page through the overview and the SLO inventory", async ({
   await page.goto(`/tenants/${tenant}/slos`);
   const sloPages = page.getByRole("navigation", { name: "SLO pages" });
   await expect(sloPages).toBeVisible();
+
+  // The inventory opens on the least budget remaining and offers other orders.
+  const sort = page.getByRole("combobox", { name: "Sort by" });
+  await expect(sort).toContainText("Least budget remaining");
+  await sort.click();
+  await page.getByRole("option", { name: "Name (A–Z)" }).click();
+  await expect(sort).toContainText("Name (A–Z)");
+  const titles = await page
+    .locator('[data-slot="slo-metric-card"]')
+    .evaluateAll((cards) =>
+      cards.map((c) =>
+        (
+          c.querySelector("h1,h2,h3,h4,h5,h6,[role=heading]")?.textContent ?? ""
+        ).trim(),
+      ),
+    );
+  expect(titles.length).toBe(12);
+  expect(titles).toEqual(
+    [...titles].sort(new Intl.Collator(undefined, { numeric: true }).compare),
+  );
   await expect(page.locator('[data-slot="slo-metric-card"]')).toHaveCount(12);
   await sloPages.getByRole("button", { name: /next/i }).click();
   await expect(

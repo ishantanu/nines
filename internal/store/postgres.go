@@ -57,7 +57,10 @@ func NewPostgres(ctx context.Context, url string) (*Postgres, error) {
 	defer func() {
 		_ = tx.Rollback(context.Background())
 	}()
-	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(654239118)"); err == nil {
+	if err = schema.Unbounded(ctx, tx); err == nil {
+		_, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(654239118)")
+	}
+	if err == nil {
 		err = schema.Apply(ctx, tx, "store", Migrations)
 	}
 	if err == nil {
@@ -135,18 +138,7 @@ func load(ctx context.Context, tx pgx.Tx, id string, lock bool) (model.Record, e
 	if err != nil {
 		return r, err
 	}
-	if len(automation) > 0 {
-		if err = json.Unmarshal(automation, &r.RuleAutomation); err != nil {
-			return r, err
-		}
-	}
-	if err = json.Unmarshal(config, &r.SLO); err != nil {
-		return r, err
-	}
-	if err = json.Unmarshal(collection, &r.Collection); err != nil {
-		return r, err
-	}
-	if err = json.Unmarshal(state, &r.Alert); err != nil {
+	if err = decodeRecord(&r, config, state, collection, automation); err != nil {
 		return r, err
 	}
 	rows, err := tx.Query(ctx, "SELECT time_seconds,good,total FROM samples WHERE slo_id=$1 ORDER BY time_seconds", id)
@@ -182,6 +174,105 @@ func load(ctx context.Context, tx pgx.Tx, id string, lock bool) (model.Record, e
 		r.Windows[model.WindowKey(o.WindowSeconds, o.Time)] = o
 	}
 	return r, windows.Err()
+}
+
+// decodeRecord fills r from the JSON columns of an slos row.
+func decodeRecord(r *model.Record, config, state, collection, automation []byte) error {
+	if len(automation) > 0 {
+		if err := json.Unmarshal(automation, &r.RuleAutomation); err != nil {
+			return err
+		}
+	}
+	if err := json.Unmarshal(config, &r.SLO); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(collection, &r.Collection); err != nil {
+		return err
+	}
+	return json.Unmarshal(state, &r.Alert)
+}
+
+// ReadPage returns up to limit records in ID order after the given ID, with
+// their samples and window observations. It reads one consistent snapshot in
+// three queries however many records the page holds.
+func (p *Postgres) ReadPage(ctx context.Context, after string, limit int) ([]model.Record, error) {
+	if limit < 1 {
+		return nil, model.Invalid("page limit must be positive")
+	}
+	tx, err := p.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		_ = tx.Rollback(context.Background())
+	}()
+	rows, err := tx.Query(ctx, `SELECT id,config,alert_state,collection_health,operator_route,rule_automation FROM slos
+ WHERE id COLLATE "C" > $1 ORDER BY id COLLATE "C" LIMIT $2`, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := []model.Record{}
+	index := map[string]int{}
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		var config, state, collection, automation []byte
+		r := model.Record{Points: map[int64]model.Point{}, Windows: map[string]model.WindowObservation{}}
+		if err = rows.Scan(&id, &config, &state, &collection, &r.OperatorRoute, &automation); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if err = decodeRecord(&r, config, state, collection, automation); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		index[id] = len(out)
+		ids = append(ids, id)
+		out = append(out, r)
+	}
+	rows.Close()
+	if err = rows.Err(); err != nil || len(ids) == 0 {
+		return out, err
+	}
+	samples, err := tx.Query(ctx, "SELECT slo_id,time_seconds,good,total FROM samples WHERE slo_id = ANY($1)", ids)
+	if err != nil {
+		return nil, err
+	}
+	for samples.Next() {
+		var id string
+		var k int64
+		var v model.Point
+		if err = samples.Scan(&id, &k, &v.Good, &v.Total); err != nil {
+			samples.Close()
+			return nil, err
+		}
+		v.Time = time.Unix(k, 0).UTC()
+		out[index[id]].Points[k] = v
+	}
+	samples.Close()
+	if err = samples.Err(); err != nil {
+		return nil, err
+	}
+	windows, err := tx.Query(ctx, "SELECT slo_id,window_seconds,time_seconds,revision,good,total,coverage FROM window_observations WHERE slo_id = ANY($1)", ids)
+	if err != nil {
+		return nil, err
+	}
+	for windows.Next() {
+		var id string
+		var o model.WindowObservation
+		var at int64
+		if err = windows.Scan(&id, &o.WindowSeconds, &at, &o.Revision, &o.Good, &o.Total, &o.Coverage); err != nil {
+			windows.Close()
+			return nil, err
+		}
+		o.Time = time.Unix(at, 0).UTC()
+		out[index[id]].Windows[model.WindowKey(o.WindowSeconds, o.Time)] = o
+	}
+	windows.Close()
+	if err = windows.Err(); err != nil {
+		return nil, err
+	}
+	return out, tx.Commit(ctx)
 }
 func (p *Postgres) Read(ctx context.Context, id string) (model.Record, error) {
 	tx, err := p.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})

@@ -60,6 +60,9 @@ func run(log *slog.Logger) error {
 	if *processRole != "all" && *processRole != "control-plane" && *processRole != "collector" {
 		return fmt.Errorf("invalid process role")
 	}
+	if err := requestTimeout(os.Getenv("NINES_REQUEST_TIMEOUT")); err != nil {
+		return err
+	}
 	if *collectionWorkers < 1 || *collectionWorkers > 32 {
 		return fmt.Errorf("collection workers must be between 1 and 32")
 	}
@@ -97,7 +100,7 @@ func run(log *slog.Logger) error {
 	var listener net.Listener
 	result := make(chan error, 1)
 	if *processRole != "collector" {
-		server = &http.Server{Addr: *addr, Handler: &starting, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 3 * time.Minute, IdleTimeout: 60 * time.Second}
+		server = &http.Server{Addr: *addr, Handler: &starting, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: writeTimeout, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
 		if listener, err = net.Listen("tcp", *addr); err != nil {
 			return err
 		}
@@ -468,4 +471,22 @@ func runDemo(ctx context.Context, svc *service.Service, log *slog.Logger) {
 			last = now
 		}
 	}
+}
+
+// writeTimeout bounds writing a response; it is the ceiling for any request
+// deadline, including the longer per-route budgets.
+const writeTimeout = 3 * time.Minute
+
+// requestTimeout sets the default API request deadline from
+// NINES_REQUEST_TIMEOUT, a Go duration such as 45s, when it is set.
+func requestTimeout(value string) error {
+	if value == "" {
+		return nil
+	}
+	d, err := time.ParseDuration(value)
+	if err != nil || d < time.Second || d >= writeTimeout {
+		return fmt.Errorf("NINES_REQUEST_TIMEOUT must be a duration from 1s to under %s, such as 45s", writeTimeout)
+	}
+	httpapi.RequestTimeout = d
+	return nil
 }
