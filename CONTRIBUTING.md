@@ -27,6 +27,8 @@ The application server, CLI, client and MCP adapter are Go. Python is limited to
 
 ## Checks
 
+Before committing, run `make verify` with `TEST_DATABASE_URL` pointing at a disposable database. It runs the checks of CI's lint, test and browser-journey jobs: `make lint` and `make check-api`, the portal tests and build (and fails if the embedded build is not staged), the PostgreSQL test suite, `make check build release-check site` and the browser journeys. Provider, container, Helm and upgrade suites stay separate; the targets below run them one at a time.
+
 ```sh
 make ui
 make lint
