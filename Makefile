@@ -82,6 +82,19 @@ site:
 site-check:
 	python3 scripts/site/check.py
 
+# Run before committing: the checks of CI's lint, test and browser-journey
+# jobs, against a disposable database. Provider, container and upgrade
+# suites stay separate. Needs TEST_DATABASE_URL and the development tools.
+verify:
+	@test -n "$$TEST_DATABASE_URL" || (echo 'Set TEST_DATABASE_URL to a disposable PostgreSQL database'; exit 1)
+	$(MAKE) lint check-api
+	npm test --prefix web
+	npm run test:charts --prefix web
+	npm run build --prefix web
+	@git diff --quiet -- internal/httpapi/web || (echo 'The portal build differs from the index: stage internal/httpapi/web'; exit 1)
+	$(MAKE) test-integration check build release-check site
+	npm run e2e --prefix web
+
 # Development tools: golangci-lint v2.15.0 and requirements-lint.txt.
 lint: lint-go lint-python
 lint-go:
