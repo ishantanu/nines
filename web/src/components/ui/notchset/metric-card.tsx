@@ -1,5 +1,5 @@
 // Adapted from MIT Beautiful UI Notchset v1.0.0. See /beautiful-ui-license.txt.
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { AnimatedCounter } from "./animated-counter";
@@ -9,10 +9,14 @@ import { AnimatedCounter } from "./animated-counter";
 export function MetricCard({
   label,
   value,
+  detail,
+  valueType,
   className,
 }: {
   label: ReactNode;
   value: number;
+  detail?: ReactNode;
+  valueType?: ComponentProps<typeof AnimatedCounter>["type"];
   className?: string;
 }) {
   return (
@@ -24,8 +28,11 @@ export function MetricCard({
         {label}
       </dt>
       <dd className="text-2xl font-semibold tabular-nums">
-        <AnimatedCounter value={value} />
+        <AnimatedCounter value={value} type={valueType} />
       </dd>
+      {detail ? (
+        <dd className="text-xs text-muted-foreground">{detail}</dd>
+      ) : null}
     </Card>
   );
 }

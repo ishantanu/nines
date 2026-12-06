@@ -2,6 +2,8 @@ import { ProviderIdentity } from "./provider-identity";
 import { MaturityBadge } from "./maturity-badge";
 import { providerMaturity } from "@/lib/maturity";
 import { DataSourceForm } from "./data-source-form";
+import { Banner } from "@/components/ui/banner";
+import { Link } from "@astryxdesign/core/Link";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Check, Minus, RefreshCw, PlugZap } from "lucide-react";
 import { api, message, type RequestScope } from "@/lib/api";
@@ -289,9 +291,22 @@ export function Connections({ scope }: { scope: RequestScope }) {
         />
       </div>
       {!value.managedConnectionsEnabled ? (
-        <p className="text-xs text-muted-foreground">
-          Connection management is disabled. A server administrator must
-          configure NINES_SOURCE_HOSTS and an encryption key for credentials.
+        <div className="space-y-2">
+          <Banner
+            status="info"
+            title="Adding connections is turned off on this server"
+            description="A server administrator turns it on by setting NINES_SOURCE_HOSTS to the hostnames Nines may query, and NINES_SOURCE_ENCRYPTION_KEY to store bearer tokens. Until then, connections come from the server's tenant configuration, and measurements can still be sent manually."
+          />
+          <Link
+            href="https://ishantanu.github.io/nines/docs/configuration/#managed-telemetry-connections"
+            isExternalLink
+          >
+            How to enable telemetry connections
+          </Link>
+        </div>
+      ) : scope.role !== "owner" ? (
+        <p className="text-sm text-muted-foreground">
+          Only tenant owners can add or change telemetry connections.
         </p>
       ) : null}
       {value.connections.length ? (
@@ -301,9 +316,7 @@ export function Connections({ scope }: { scope: RequestScope }) {
               <div className="panel-header">
                 <h2 className="text-sm font-semibold">Connection: {c.id}</h2>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="secondary" className="capitalize">
-                    <ProviderIdentity kind={c.kind} />
-                  </Badge>
+                  <ProviderIdentity kind={c.kind} />
                   <MaturityBadge feature={providerMaturity(c.kind)} />
                 </div>
               </div>

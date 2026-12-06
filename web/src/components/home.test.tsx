@@ -161,7 +161,7 @@ test("review filter prioritises firing alerts, preserves missing evidence and op
     );
     const rows = () => [
       ...host.querySelectorAll<HTMLButtonElement>(
-        '[data-slot="slo-metric-card"] h3 button',
+        '[data-slot="overview-slo-row"] td:first-child button',
       ),
     ];
     expect(rows()[0].textContent).toContain("Firing API");
@@ -171,7 +171,9 @@ test("review filter prioritises firing alerts, preserves missing evidence and op
     await act(async () => filter.click());
     expect(filter.getAttribute("aria-pressed")).toBe("true");
     expect(rows()).toHaveLength(2);
-    expect(host.textContent).not.toContain("Healthy API");
+    expect(
+      host.querySelector(".overview-slo-table")?.textContent,
+    ).not.toContain("Healthy API");
     expect(host.textContent).toContain("No SLI data");
     await act(async () => rows()[0].click());
     expect(selected).toHaveBeenCalledWith("Firing API");
@@ -191,13 +193,13 @@ test("review filter prioritises firing alerts, preserves missing evidence and op
   }
 });
 
-test("Home bounds compact cards to six and opens the full inventory", async () => {
+test("Home bounds the objective table to eight rows and opens the full inventory", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const host = document.createElement("main");
   document.body.append(host);
   const root = createRoot(host);
   const navigate = vi.fn();
-  const items = Array.from({ length: 8 }, (_, i) => ({
+  const items = Array.from({ length: 10 }, (_, i) => ({
     slo: {
       ...archived.slo,
       id: `slo-${i}`,
@@ -208,7 +210,7 @@ test("Home bounds compact cards to six and opens the full inventory", async () =
       ...archived.status,
       sloId: `slo-${i}`,
       reliability: 0.9999,
-      budgetRemainingFraction: (8 - i) / 10,
+      budgetRemainingFraction: (10 - i) / 11,
       burnRate: 0.1,
       alert: { phase: "inactive" as const },
     },
@@ -224,11 +226,18 @@ test("Home bounds compact cards to six and opens the full inventory", async () =
         />,
       ),
     );
-    const cards = host.querySelectorAll('[data-slot="slo-metric-card"]');
-    expect(cards).toHaveLength(6);
-    expect(cards[0].textContent).toContain("Objective 7");
+    const rows = host.querySelectorAll('[data-slot="overview-slo-row"]');
+    expect(rows).toHaveLength(8);
+    expect(rows[0].textContent).toContain("Objective 9");
     expect(host.textContent).not.toContain("Retired checkout");
-    expect(host.textContent).toContain("Showing 6 of 8 objectives");
+    expect(host.textContent).toContain("10 objectives, prioritised");
+    const next = host.querySelector<HTMLElement>(
+      'nav[aria-label="Overview objective pages"] [aria-label*="next" i]',
+    )!;
+    await act(async () => next.click());
+    expect(
+      host.querySelectorAll('[data-slot="overview-slo-row"]'),
+    ).toHaveLength(2);
     const all = [...host.querySelectorAll("button")].find(
       (b) => b.textContent?.trim() === "View all SLOs",
     )!;

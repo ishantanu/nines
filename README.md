@@ -28,7 +28,7 @@ Service level objectives and critical user journeys as versioned YAML, with a po
 **Beta, under active development.** The stable core is covered by the [compatibility and deprecation policy](docs/public/compatibility.md), which states what you can rely on across releases. Resources use `nines.dev/v1beta1` YAML; `nines.dev/v1alpha1` is still accepted. Experimental features, such as budget burns, workflows and session replay, are off unless the server turns them on; production-scale readiness has not been established.
 
 <a href="docs/public/brand/nines-overview.jpg">
-  <img src="docs/public/brand/nines-overview.jpg" alt="Nines overview with synthetic SLO attainment, error budgets and linked critical user journeys" width="760">
+  <img src="docs/public/brand/nines-overview.jpg" alt="Nines overview with synthetic health counts, an SLI chart against its SLO target and linked critical user journeys" width="760">
 </a>
 
 *Synthetic demo workspace. [View the full-size screenshot](docs/public/brand/nines-overview.jpg).*

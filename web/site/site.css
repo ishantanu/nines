@@ -2988,3 +2988,301 @@ code {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Checkout journey: the journey node branches to the steps that depend on SLOs. */
+.journey-example-root {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 14px 20px;
+  border: 1px solid var(--folio-reference);
+  border-radius: 12px;
+  background: var(--folio-sheet);
+  color: var(--folio-ink);
+}
+.journey-example-root > svg {
+  color: var(--folio-reference);
+}
+.journey-example-root > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+}
+.journey-example-root strong {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.journey-example-root > span:nth-child(2) > span,
+.journey-example-count {
+  color: var(--folio-muted);
+  font-size: 12px;
+}
+.journey-example-count {
+  padding: 2px 10px;
+  border: 1px solid var(--folio-rule);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.journey-example-branch {
+  display: block;
+  width: 100%;
+  height: 40px;
+  fill: none;
+  stroke: var(--folio-rule);
+  stroke-width: 1.5;
+}
+.journey-example-branch .is-selected {
+  stroke: var(--folio-reference);
+  stroke-width: 2;
+}
+.journey-example-need {
+  margin-top: auto;
+  padding-top: 12px;
+  color: var(--folio-muted);
+  font-size: 12px;
+}
+
+/* Provider graph: Nines at the hub, primary backends solid, adapters dashed. */
+.provider-hub {
+  margin: 0 0 40px;
+}
+.provider-hub-core {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  margin-inline: auto;
+  padding-top: 18px;
+  text-align: center;
+}
+.provider-hub-rings {
+  position: absolute;
+  /* Centred on the 64px mark, which starts 18px below the top. */
+  top: 50px;
+  left: 50%;
+  z-index: -1;
+  width: 240px;
+  height: 240px;
+  transform: translate(-50%, -50%);
+  fill: none;
+  stroke: var(--folio-rule-soft);
+  stroke-width: 1;
+}
+.provider-hub-mark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--folio-reference);
+  border-radius: 999px;
+  background: var(--folio-sheet);
+}
+.provider-hub-mark svg {
+  width: 26px;
+  stroke: var(--folio-reference);
+}
+.provider-hub-core strong {
+  margin-top: 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.provider-hub-core > span:last-child {
+  color: var(--folio-muted);
+  font-size: 12px;
+}
+.provider-hub-wires {
+  display: block;
+  width: 100%;
+  height: 96px;
+  margin-top: 8px;
+  fill: none;
+  stroke: var(--folio-rule);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 5;
+}
+.provider-hub-wires .is-primary {
+  stroke: var(--folio-reference);
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+/* Hovering a provider or its connector traces that connection to Nines. */
+.provider-hub-wires path {
+  transition:
+    opacity 200ms ease,
+    stroke 200ms ease,
+    stroke-width 200ms ease;
+}
+.provider-hub-wires .provider-hub-hit {
+  stroke: transparent;
+  stroke-width: 16;
+  stroke-dasharray: none;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.provider-hub[data-active] .provider-hub-wires g:not(.is-active) path {
+  opacity: 0.35;
+}
+.provider-hub-wires .is-active path:not(.provider-hub-hit) {
+  stroke: var(--folio-reference);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 6;
+  animation: provider-flow 0.9s linear infinite;
+}
+@keyframes provider-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+.provider-hub-list .is-active a {
+  border-color: var(--folio-reference);
+  background: var(--folio-wash);
+  transform: translateY(-2px);
+}
+.provider-hub-list a {
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease,
+    transform 200ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .provider-hub-wires .is-active path:not(.provider-hub-hit) {
+    animation: none;
+    stroke-dasharray: none;
+  }
+  .provider-hub-list .is-active a {
+    transform: none;
+  }
+}
+.provider-hub-rings circle {
+  animation: provider-ring 4s ease-in-out infinite;
+}
+.provider-hub-rings circle:nth-child(2) {
+  animation-delay: 0.6s;
+}
+.provider-hub-rings circle:nth-child(3) {
+  animation-delay: 1.2s;
+}
+@keyframes provider-ring {
+  0%,
+  100% {
+    stroke: var(--folio-rule-soft);
+  }
+  50% {
+    stroke: var(--folio-rule);
+  }
+}
+.provider-hub-list {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.provider-hub-list a {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 14px;
+  border: 1px dashed var(--folio-rule);
+  border-radius: 12px;
+  background: var(--folio-paper);
+  color: var(--folio-ink);
+  text-decoration: none;
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+.provider-hub-list .is-primary a {
+  border: 1px solid var(--folio-reference);
+  background: var(--folio-sheet);
+}
+.provider-hub-list a:hover {
+  border-color: var(--folio-reference);
+  background: var(--folio-wash);
+}
+.provider-hub-list strong {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.provider-hub-list strong svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--folio-muted);
+}
+.provider-hub-list a > span:last-child {
+  color: var(--folio-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.provider-hub-tag {
+  width: fit-content;
+  padding: 1px 8px;
+  border: 1px solid var(--folio-rule);
+  border-radius: 999px;
+  color: var(--folio-muted);
+  font-size: 11px;
+}
+.provider-hub-list .is-primary .provider-hub-tag {
+  border-color: var(--folio-reference);
+  color: var(--folio-reference);
+}
+.provider-hub figcaption {
+  margin-top: 14px;
+  color: var(--folio-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+@media (max-width: 1000px) {
+  .provider-hub-wires {
+    display: none;
+  }
+  .provider-hub-core {
+    margin-bottom: 24px;
+  }
+  .provider-hub-list {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  /* Without connectors, the primary backends lead the list. */
+  .provider-hub-list .is-primary {
+    order: -1;
+  }
+}
+@media (max-width: 760px) {
+  .provider-hub-core {
+    margin-top: 48px;
+  }
+  .provider-hub-rings {
+    width: 180px;
+    height: 180px;
+  }
+}
+@media (max-width: 760px) {
+  .journey-example-branch {
+    display: none;
+  }
+  .journey-example-root {
+    margin: 0 0 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .provider-hub-rings circle {
+    animation: none;
+  }
+  .provider-hub-list a {
+    transition: none;
+  }
+}

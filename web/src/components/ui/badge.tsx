@@ -15,10 +15,14 @@ const variants = {
 
 function Badge({
   variant = "default",
+  icon,
   children,
   ...props
 }: Omit<React.ComponentProps<"span">, "children"> & {
   variant?: Variant;
+  // A leading icon goes in its own slot: the label is a single line that
+  // truncates, so an inline icon inside it would overflow the badge.
+  icon?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (
@@ -27,6 +31,7 @@ function Badge({
       data-variant={variant}
       variant={variants[variant]}
       label={children}
+      icon={icon}
       {...(props as object)}
     />
   );

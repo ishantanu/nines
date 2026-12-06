@@ -2,6 +2,7 @@ import { NinesFeatures } from "./features/NinesFeatures";
 import { SLOTypes } from "./features/SLOTypes";
 import { useState } from "react";
 import { ArrowRight, Check, Copy, Terminal, Waypoints } from "lucide-react";
+import { ProviderHub } from "./features/ProviderHub";
 import { Theme } from "@astryxdesign/core/theme";
 import { ninesTheme } from "../src/astryx-theme";
 import { Button } from "../src/components/ui/button";
@@ -257,6 +258,39 @@ function JourneyExample() {
   const step = journeySteps[selected];
   return (
     <figure className="journey-example">
+      <div className="journey-example-root">
+        <Waypoints size={20} aria-hidden="true" />
+        <span>
+          <strong>Checkout</strong>
+          <span>Critical user journey</span>
+        </span>
+        <span className="journey-example-count">
+          {journeySteps.length} linked SLOs ·{" "}
+          {journeySteps.filter((s) => s.required).length} required
+        </span>
+      </div>
+      <svg
+        className="journey-example-branch"
+        viewBox="0 0 300 48"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        {/* The selected branch is drawn last so its shared stem stays on top. */}
+        {[0, 1, 2]
+          .sort((a, b) => Number(a === selected) - Number(b === selected))
+          .map((index) => {
+            const item = journeySteps[index];
+            const x = 50 + index * 100;
+            return (
+              <path
+                key={item.slo}
+                className={selected === index ? "is-selected" : undefined}
+                d={`M150 0 V20 H${x} V48`}
+                vectorEffect="non-scaling-stroke"
+              />
+            );
+          })}
+      </svg>
       <div
         className="journey-example-path"
         role="group"
@@ -273,6 +307,9 @@ function JourneyExample() {
               <span>{item.actor}</span>
               <strong>{item.name}</strong>
               <span className="journey-example-slo">{item.slo}</span>
+              <span className="journey-example-need">
+                {item.required ? "Required" : "Optional"}
+              </span>
             </button>
             {index < journeySteps.length - 1 ? (
               <ArrowRight aria-hidden="true" />
@@ -447,11 +484,12 @@ export function App() {
                   height="720"
                   loading="lazy"
                   decoding="async"
-                  alt="Nines overview with SLO trends and linked critical user journeys"
+                  alt="Nines overview with health counts, an SLI chart against its SLO target and the steps of linked critical user journeys"
                 />
               </a>
               <figcaption>
-                Objectives and critical user journeys, with measured SLI trends.
+                Health counts, SLI against target and the journeys that depend
+                on each objective.
               </figcaption>
             </figure>
             <figure>
@@ -491,6 +529,7 @@ export function App() {
               publication capabilities.
             </p>
           </div>
+          <ProviderHub />
           <details className="architecture-details">
             <summary>
               Explore the deployment architecture{" "}

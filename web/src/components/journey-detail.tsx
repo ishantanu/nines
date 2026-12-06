@@ -209,8 +209,10 @@ export function JourneyDetail({
               {m.spec.criticality}
             </Badge>
             {a ? (
-              <Badge variant="secondary">
-                <Bot className="size-3" />
+              <Badge
+                variant="secondary"
+                icon={<Bot className="size-3" aria-hidden="true" />}
+              >
                 Agentic
               </Badge>
             ) : null}

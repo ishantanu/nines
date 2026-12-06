@@ -55,11 +55,15 @@ export function WorkspaceHeader({
         <span className="flex items-center gap-2 font-semibold lg:hidden">
           <Brand className="h-6" />
         </span>
-        <TenantSelector
-          tenants={tenants}
-          selected={tenant}
-          onChange={onTenant}
-        />
+        {/* The sidebar heading switches tenants on wide screens; the sidebar
+            is hidden on narrow ones, so the header keeps a switcher there. */}
+        <div className="flex min-w-0 lg:hidden">
+          <TenantSelector
+            tenants={tenants}
+            selected={tenant}
+            onChange={onTenant}
+          />
+        </div>
       </div>
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         <Badge variant="outline" className="hidden capitalize sm:inline-flex">

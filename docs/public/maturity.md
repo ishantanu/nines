@@ -12,6 +12,8 @@ Each Nines capability has one maturity level. The level is a compatibility promi
 
 Nines has not had a stable release, so no capability is stable yet. The beta features below form the stable core: they become stable together with the first stable release, under the [compatibility and deprecation policy](compatibility.md).
 
+Prometheus and Grafana Mimir are the primary supported telemetry backends: Nines collects from them and delivers its generated recording and burn-rate rules to them, and CI tests both against real instances on every pull request that changes code. Beta is the highest level any capability has before the first stable release. The other providers are experimental.
+
 ## The stable core (beta)
 
 | Feature                                                                   | Level |
