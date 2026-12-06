@@ -6,6 +6,7 @@ import {
   SideNavItem,
   SideNavSection,
 } from "@astryxdesign/core/SideNav";
+import { NavHeadingMenu, NavHeadingMenuItem } from "@astryxdesign/core/NavMenu";
 import { replayLabels } from "@/lib/replay-labels";
 import { ninesTheme } from "./astryx-theme";
 import { providerLabel } from "@/lib/telemetry-providers";
@@ -46,6 +47,7 @@ import {
   Network,
   Siren,
   Sun,
+  Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -1046,11 +1048,38 @@ function TenantWorkspace({
           <SideNav
             header={
               <SideNavHeading
-                heading="Nines"
+                superheading="Tenant"
+                heading={
+                  tenants.find((t) => t.id === scope.tenant)?.name ??
+                  scope.tenant
+                }
                 icon={
                   <img src="/nines-mark.svg" alt="" width="20" height="22" />
                 }
-                headingHref={workspacePath(scope.tenant, "home")}
+                menu={
+                  <NavHeadingMenu>
+                    {tenants.map((t) => (
+                      <NavHeadingMenuItem
+                        key={t.id}
+                        label={t.name}
+                        description={t.id}
+                        icon={
+                          t.id === scope.tenant ? (
+                            <Check aria-hidden="true" />
+                          ) : (
+                            <span aria-hidden="true" />
+                          )
+                        }
+                        aria-current={
+                          t.id === scope.tenant ? "true" : undefined
+                        }
+                        onClick={() => {
+                          if (t.id !== scope.tenant) onTenant(t.id);
+                        }}
+                      />
+                    ))}
+                  </NavHeadingMenu>
+                }
               />
             }
             collapsible={{

@@ -13,6 +13,9 @@ The first beta. The stable core is now covered by the [compatibility and depreca
 - **Budget burns replace experimental incidents.** The feature is `NINES_FEATURES=burns` (`incidents` still works) and alert senders move to `/api/burns/alerts`; see Experimental below.
 - The platform API no longer sets passwords through `users/update`: a new local account sets its own through a setup link.
 - **`minCoverage` defaults to 0.8.** SLOs saved earlier keep 1; re-apply them without it to adopt the new default, and redeploy rules for the new interval labels.
+- **Replicas starting together on an empty database no longer fail or hang.** Components migrating at once could race to create the shared migration record and fail, and a failed migration left the server waiting forever instead of exiting with the error. The upgrade test now also covers earlier revisions, a local account and the access audit, and every component's migrations.
+- **Default burn-rate alerts follow the SLO window.** The standard alerts spend 2%, 5% and 10% of the budget in their long windows, but used the 30-day rates 14.4, 6 and 1 for every window. They now scale to the SLO window, never below 1: 13.44, 5.6 and 1 for the default 28 days. The CLI and portal single-policy defaults scale the same way. SLOs saved earlier keep their rates until their YAML is applied again.
+- **Long schema migrations no longer crash-loop the server.** Opening databases and applying migrations shared one 60-second startup deadline, so a slow migration on a large database rolled back and the server restarted forever. Migrations now run to completion and log each step, each database connection attempt has its own 10-second timeout, and the server answers `/livez` while it starts, with `/healthz` returning 503 until it is ready.
 
 ### Accounts and tenants
 
@@ -20,6 +23,7 @@ The first beta. The stable core is now covered by the [compatibility and depreca
 - **Setup links.** A new local account, including a tenant's first owner, has no password until the person chooses one through a one-time link: single use, expiring after 72 hours, at most one per person, stored only as a hash and carried in the URL fragment. Administrators issue a new link from Users for a lost link or a forgotten password; the platform API no longer sets passwords through `users/update`.
 - Platform administrators can use the platform API from the CLI after `nines auth login`; the audit log records whether each change came from the browser or the CLI. API keys and service accounts still cannot.
 - **An `alerts` role for alert senders.** A server token or service account with the `alerts` role may only send alerts to `/api/burns/alerts`; it cannot read the tenant or change definitions, so a leaked Alertmanager credential cannot edit SLOs. People cannot hold it. The portal offers it for service accounts.
+- **The portal says when a tenant is retired.** Members of a retired tenant see a banner saying it is read-only, and the portal offers no changes whatever their role. `/api/tenants` and `/api/workspace` return `retired: true`.
 
 ### Definitions
 
@@ -32,11 +36,14 @@ The first beta. The stable core is now covered by the [compatibility and depreca
 - The portal's YAML views show SLOs as `nines.dev/v1beta1` and the SLO editor accepts v1beta1 or v1alpha1. The browser conversion is checked against fixtures generated from the Go conversion, so the two cannot disagree. Exporting and re-applying a definition is exact: a single unnamed policy stays the legacy single policy, the connection is written as stored, and an SLO created from a goal keeps its provenance when edited as v1beta1, so its export plans as unchanged.
 - Fixed: applying a v1beta1 SLO that references a measurement binding was refused because the binding's measurement window was not derived. The server now keeps the stored measurement for the same binding revision, or derives it from the binding.
 - Fixed: `nines plan` and `nines apply` sent v1beta1 files converted to v1alpha1, so a journey link with an omitted dimension was stored as `availability` even when the linked SLO measures latency. Unmodified files are now sent as written.
+- **Experimental fields in stable schemas are marked.** `errorBudgetPolicy.postmortemAbove`, `requiredPostmortems` and `overdueActionItems` belong to budget burns: the OpenAPI contract marks them `x-nines-maturity: experimental`, the compatibility policy excludes them, and planning notes when `postmortemAbove` is set while burns are off.
 
 ### Alerting
 
 - **Burn alerts keep working across edits and short gaps.** Generated burn alerts used to go silent after any SLO edit, because recorded interval series were keyed on the revision and coverage restarted, and after any missed rule evaluation, because the default required every interval. Interval series are now keyed on what they measure (`nines_measurement_key`), so edits that keep the measurement keep their history; `minCoverage` defaults to 0.8; and a `NinesSLOMeasurementMissing` warning fires when an SLO is not being measured. Each window's event count is recorded as `nines:slo_events:total`.
 - **Alerts route and keep their identity.** Generated alerts carry `service` and, when the error budget policy names one, `owner`, with a `runbook_url` annotation from the policy. They evaluate the current revision without carrying it as a label, so an edit no longer changes an alert's identity in Alertmanager or restarts its `for` timer.
+- **Alerts link to their SLO.** When the server has a public URL, generated alerts carry an `slo_url` annotation that opens the SLO's page, including SLOs published through the operator.
+- **`nines budget --check` tells a refusal from missing evidence.** Exit code 7 still means the error-budget policy does not permit proceeding; exit code 8 now means the evidence is insufficient to decide, as during a new SLO's first window. `--allow-insufficient-evidence` lets those cases pass with a warning while a team adopts the gate. `nines capabilities` lists both codes, and `--agent` errors name them (`budget_policy`, `budget_evidence_insufficient`).
 
 ### Experimental
 
@@ -68,6 +75,10 @@ The first beta. The stable core is now covered by the [compatibility and depreca
 - **Signed release archives.** Each archive, its SPDX SBOM and `SHA256SUMS` carry a keyless Cosign signature bundle (`.sigstore.json`) and GitHub build provenance; the [release notes](docs/public/release-notes.md) show how to verify them. Binaries are still not notarized.
 - Release drafts link to the documentation site instead of relative paths, the container quick starts name the **Set API token** step, and the release notes and SLO practices status match what shipped in alpha.4.
 - **Liveness no longer depends on the database.** A new `/livez` checks only the process; the Helm chart and Kubernetes manifests use it for liveness and startup, and `/healthz` (which checks the databases) for readiness, so a PostgreSQL outage takes Nines out of service instead of restarting it repeatedly.
+- **Nines reports whether it is evaluating.** New metrics count SLO evaluations by data status (`nines.slo.evaluations`), provider queries per connection (`nines.provider.queries`) and rule deployments by outcome (`nines.rules.writes`). The monitoring guide suggests alerts for Nines not evaluating, SLOs with unknown status, failing connections, failing rule deployments and failing alert webhooks.
+- **Prometheus can scrape Nines itself.** `OTEL_METRICS_EXPORTER=prometheus` (or `otlp,prometheus`) serves `/metrics` on a separate port, 9464 by default. The Helm chart has `telemetry.prometheus.enabled` and an optional `PodMonitor`, which the Prometheus Operator preset turns on.
+- **Docs describe the beta, not an MVP.** Wording now matches the beta release, backup and restore describes the forward-only migration ledger, the verification log says its entries are dated, and the Audit log maturity entry links to its documentation. The experimental features turned on by their own configuration instead of `NINES_FEATURES` are listed with their settings, and the Kubernetes guide explains replacing an alpha operator with the chart's.
+- **Helm chart: GitOps, features, https and a Prometheus Operator preset.** `credentials.generate: false` with `credentials.existingSecret` makes GitOps renderers fail instead of generating a new encryption key on every sync. A `features` value sets `NINES_FEATURES`. An ingress defaults the public URL to https even without a TLS Secret (`ingress.plainHTTP` opts out). `examples/prometheus-operator.yaml` is a values file that ends with burn alerts deployed as `PrometheusRule` resources. Upgrades pass a values file instead of `--reuse-values`.
 
 ### Portal
 
@@ -78,6 +89,12 @@ The first beta. The stable core is now covered by the [compatibility and depreca
 - Fix: the mouse wheel did not scroll the Define objective, Define journey and Edit journey dialogs, so on a short window their lower fields and Save button could not be reached. A leftover inner scroller took the wheel; the dialog body now scrolls alone, and other dialogs no longer carry scroll classes of their own.
 - Fix: on a phone, the chart time range picker ran off the bottom of the screen. It now opens as a bottom sheet with the quick ranges in a compact grid, so every range and the Apply button are in view.
 - Fixed a demo seeding race: when seeding crossed a minute boundary, the backfill fell one step outside the retained history and startup failed.
+- **The documentation chapter cache is 42% smaller.** Each Astryx class string is stored once instead of on every element (2.99 MB to 1.74 MB), so new guides fit the 3 MB cache budget again. Published pages are unchanged.
+- **A denser overview.** The tenant overview leads with four counts (meeting target, burning budget, unknown or missing data, burn-rate alerts), then a chart of an objective's SLI against its SLO target over the SLO window beside each critical user journey's steps and the SLOs they depend on, then a table of objectives with target, window, attainment, budget, burn rate and status. Unknown data is counted on its own, never as good or bad. Budget burn keeps its own per-service chart.
+- **Linked journey steps and paged SLO lists.** On the overview, a line joins each journey's steps, each step marker shows its worst linked SLO health and its SLOs branch from it. The overview SLO table and the SLOs page (cards and table) page through many objectives instead of cutting them off or listing them all.
+- **Tenant switching in the sidebar.** On wide screens the sidebar heading names the current tenant and opens the tenant menu; narrow screens keep the switcher in the header.
+- **Clearer telemetry connection setup.** When adding connections is turned off, the Telemetry connections page says which server settings turn it on and links to the guide, instead of only disabling the button.
+- **Product site visuals.** The product site shows the checkout journey branching to the steps that depend on SLOs, and a provider graph with Prometheus and Grafana Mimir as the primary backends and the other adapters marked experimental.
 
 ### Testing and CI
 
@@ -86,10 +103,15 @@ The first beta. The stable core is now covered by the [compatibility and depreca
 - The README shows CI, browser journey, Go and portal coverage, release, documentation and license badges. Coverage and the journey result are published from `main` to the data-only `badges` branch.
 - The browser journeys give the server only an explicit list of environment variables, so a model provider key in the caller's shell can never be used by an end-to-end run.
 - The playground sends workflow `notify` events to a receiver that verifies them (`docker compose ... logs webhook-receiver`), and a review model is now opt-in through playground-only settings (`NINES_PLAYGROUND_MODEL_PROVIDER` and friends), so a provider key in your shell is never used.
+- **Changelog fragments.** Pull requests describe their change in `changes/<name>.md` instead of editing `CHANGELOG.md`, so they no longer conflict with each other; `scripts/release/changelog.py release` folds the fragments into the version's sections when a release is tagged, and CI validates them.
+- **Disposable PostgreSQL fixtures wait for the real server.** The collector, identity and upgrade checks now test readiness over TCP, so they no longer start while the image restarts after initialisation, and the collector check prints the database log if PostgreSQL never becomes ready.
+- **The SLO browser journey no longer depends on the clock.** It pushes its hour of samples early in a minute, so the status it reads still covers the whole window.
 
 ### Dependencies
 
 - Dependencies: Prometheus 0.316, aws-sdk-go-v2, x/crypto 0.59, metricsql, OpenTelemetry JS 0.301/3.1 (moved together), lucide-react and setup-go.
+- Go dependencies: the MCP Go SDK 1.9.0, AWS SDK for Go v2 (S3 1.117.0), `golang.org/x/oauth2` 0.38.0 and `spf13/pflag` 1.1.0. MCP tool errors still carry their error code and recovery as structured content, which the SDK no longer copies from the typed output.
+- **License notices for Astryx 0.7.17 and rrweb 2.2.2.** Neither release ships a license file in its npm packages, so the site and release notices use reviewed upstream copies pinned to their release tags.
 
 ## v0.1.0-alpha.4
 

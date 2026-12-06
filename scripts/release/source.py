@@ -113,7 +113,7 @@ PRODUCT_IMAGES = {
     "docs/public/brand/nines-measurements.jpg": "5fa25e65679d33d9c8f28a0e724769bcab7f1c26cde34cff70ea161e66298606",
     "docs/public/brand/nines-performance.jpg": "b9e2e082fdf6820de55304405139be6a9cf047553b34e7b57808a6734b34edf4",
     "docs/public/brand/nines-create-slo.gif": "5ba28ca3f0469754538e70cb9107ff70a20ac877cb3b418baef9bcaf20b320fe",
-    "docs/public/brand/nines-overview.jpg": "a5073ff2800d416f6df66ca6aedc1ebf60fe36524470f9ff28847bd6381ddf62",
+    "docs/public/brand/nines-overview.jpg": "211bc3e6f368d05493c0313214953c3974423178f656fc8d66cc4f9e4fad67da",
 }
 
 

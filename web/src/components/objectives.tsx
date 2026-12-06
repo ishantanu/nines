@@ -51,6 +51,7 @@ import { MeasurementQualityPanel } from "./measurement-quality";
 import { CustomerReportPanel } from "./customer-report";
 import { SLOHealthNotice } from "./slo-health-notice";
 import { PageHeader } from "./workspace-chrome";
+import { Pagination } from "@astryxdesign/core/Pagination";
 const SourceMeasurements = lazy(() =>
   import("./source-measurements").then((m) => ({
     default: m.SourceMeasurements,
@@ -108,6 +109,9 @@ export function Objectives({
   );
   const pages = Math.max(1, Math.ceil(sorted.length / 12));
   const currentPage = Math.min(page, pages - 1);
+  // Cards and table share one page; filters and view changes return to the
+  // first page, and the most exhausted budgets come first.
+  const shown = sorted.slice(currentPage * 12, (currentPage + 1) * 12);
   return (
     <section aria-label="Service level objectives" className="space-y-4">
       <div>
@@ -224,7 +228,7 @@ export function Objectives({
         {view === "cards" ? (
           <>
             <SLOCards
-              items={sorted.slice(currentPage * 12, (currentPage + 1) * 12)}
+              items={shown}
               connections={connections}
               journeys={journeys}
               scope={scope}
@@ -232,30 +236,6 @@ export function Objectives({
               onSelect={onSelect}
               onJourney={onJourney}
             />
-            {pages > 1 && (
-              <div
-                className="mt-4 flex items-center justify-end gap-3"
-                aria-label="SLO card pages"
-              >
-                <Button
-                  variant="outline"
-                  disabled={currentPage === 0}
-                  onClick={() => setPage(currentPage - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm">
-                  Page {currentPage + 1} of {pages}
-                </span>
-                <Button
-                  variant="outline"
-                  disabled={currentPage + 1 === pages}
-                  onClick={() => setPage(currentPage + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            )}
           </>
         ) : (
           <Table>
@@ -279,7 +259,7 @@ export function Objectives({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sorted.map((o) => (
+              {shown.map((o) => (
                 <TableRow key={o.slo.id}>
                   <TableCell className="py-5 pl-6">
                     <button
@@ -367,6 +347,18 @@ export function Objectives({
             </TableBody>
           </Table>
         )}
+        {pages > 1 ? (
+          <div className="flex justify-end">
+            <Pagination
+              page={currentPage + 1}
+              onChange={(p) => setPage(p - 1)}
+              totalItems={sorted.length}
+              pageSize={12}
+              size="sm"
+              label="SLO pages"
+            />
+          </div>
+        ) : null}
         {!visible.length ? (
           <p className="empty-state">
             <ReplayLabel>No objectives match this view.</ReplayLabel>

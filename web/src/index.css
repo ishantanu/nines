@@ -842,6 +842,203 @@ textarea {
   background: var(--background);
 }
 
+/* Overview: summary tiles, budget chart beside journeys, then the SLO table. */
+.overview-brief .overview-health-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
+.overview-focus-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: stretch;
+}
+.overview-focus-grid > * {
+  min-width: 0;
+}
+@media (min-width: 1100px) {
+  .overview-focus-grid {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+}
+.overview-sli .overview-panel-heading {
+  flex-wrap: wrap;
+}
+.overview-sli .overview-panel-heading > .astryx-field {
+  flex: 0 1 18rem;
+  min-width: 12rem;
+}
+.overview-brief .overview-health-counts > .notch-metric {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 0.25rem;
+}
+/* The chart sits inside the budget panel, which already provides the frame. */
+.overview-sli-chart > .chart-panel {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding-block: 0;
+}
+.overview-sli-chart {
+  padding: 0 1.25rem;
+  min-height: 14rem;
+}
+.overview-sli-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-top: auto;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.8125rem;
+}
+.overview-sli-facts > div {
+  display: flex;
+  gap: 0.375rem;
+}
+.overview-sli-facts dt {
+  color: var(--muted-foreground);
+}
+.overview-sli-facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.overview-journey {
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--border);
+}
+.overview-journey:first-child {
+  border-top: 0;
+}
+.overview-journey-steps {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.875rem;
+}
+.overview-journey-steps > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: 0.625rem;
+  align-items: start;
+}
+/* A rail joins each step marker to the next, so the steps read as one
+   journey; each step's SLOs branch off it. */
+.overview-journey-steps > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 1.5rem;
+  bottom: -0.75rem;
+  left: calc(0.75rem - 0.5px);
+  width: 1px;
+  background: var(--border);
+}
+.overview-journey-steps > li > .overview-step-index {
+  position: relative;
+  z-index: 1;
+  background: var(--card);
+}
+.overview-journey-steps > li[data-health="healthy"] > .overview-step-index {
+  border-color: var(--status-healthy);
+  color: var(--status-healthy);
+}
+.overview-journey-steps > li[data-health="at_risk"] > .overview-step-index {
+  border-color: var(--status-at-risk);
+  color: var(--status-at-risk);
+}
+.overview-journey-steps > li[data-health="degraded"] > .overview-step-index {
+  border-color: var(--status-degraded);
+  background: color-mix(in oklab, var(--status-degraded) 12%, var(--card));
+  color: var(--status-degraded);
+}
+.overview-journey-steps > li[data-health="unknown"] > .overview-step-index {
+  border-style: dashed;
+}
+.overview-slo-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--border);
+}
+.overview-step-slos {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.375rem;
+}
+.overview-step-slos > li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  padding-left: 1rem;
+  font-size: 0.75rem;
+}
+/* Tree branches from the step to each of its SLOs. */
+.overview-step-slos > li::before {
+  content: "";
+  position: absolute;
+  top: -0.25rem;
+  left: 0.25rem;
+  width: 0.5rem;
+  height: calc(50% + 0.25rem);
+  border-bottom: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+}
+.overview-step-slos > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  bottom: -0.25rem;
+  left: 0.25rem;
+  border-left: 1px solid var(--border);
+}
+.overview-step-slos > li > button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.overview-step-slos > li > :last-child {
+  flex-shrink: 0;
+}
+.overview-step-index {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.overview-slo-table td,
+.overview-slo-table th {
+  white-space: nowrap;
+}
+.overview-slo-table td:first-child {
+  white-space: normal;
+  min-width: 14rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .overview-slo-table button:hover,
+  .overview-journey button:hover {
+    text-decoration-line: underline;
+  }
+}
+.overview-slo-table button:focus-visible,
+.overview-journey button:focus-visible {
+  text-decoration-line: underline;
+}
+
 /* Scoped adaptations of free Notchset components. */
 .overview-health-counts > .notch-metric {
   min-width: 0;

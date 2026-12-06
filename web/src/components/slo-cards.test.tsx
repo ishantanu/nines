@@ -81,14 +81,19 @@ test("cards bound the displayed inventory and retain table navigation and lifecy
     expect(host.querySelectorAll('[data-slot="slo-metric-card"]')).toHaveLength(
       12,
     );
-    await click("Next");
+    const next = host.querySelector<HTMLElement>(
+      'nav[aria-label="SLO pages"] [aria-label*="next" i]',
+    )!;
+    expect(next).toBeTruthy();
+    await act(async () => next.click());
     expect(host.querySelectorAll('[data-slot="slo-metric-card"]')).toHaveLength(
       1,
     );
     await click("slo-12");
     expect(select).toHaveBeenCalledWith("slo-12");
+    // The table keeps the page the cards were on.
     await click("Table");
-    expect(host.querySelectorAll("tbody tr")).toHaveLength(13);
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(1);
     expect(host.querySelector('[data-slot="slo-metric-card"]')).toBeNull();
     await click("Archived objectives");
     expect(host.textContent).toContain("No objectives match this view.");
