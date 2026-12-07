@@ -69,6 +69,19 @@ test("all four steps expose their commands without making network calls", async 
   expect(fetcher).not.toHaveBeenCalled();
 });
 
+test("step numbers sit apart from their labels", async () => {
+  await act(async () => root.render(<WorkflowIllustration />));
+  const tabs = [...host.querySelectorAll('[role="tab"]')];
+  // Astryx flattens a tab's label to text, so the number goes in the icon
+  // slot; inside the label it would render run together as "1Inspect".
+  expect(
+    tabs.map(
+      (tab) =>
+        tab.querySelector(".workflow-step-number")?.parentElement?.textContent,
+    ),
+  ).toEqual(["1", "2", "3", "4"]);
+});
+
 test("reduced motion replaces text without keeping an animated outgoing copy", async () => {
   reduced = true;
   await act(async () => root.render(<WorkflowIllustration />));

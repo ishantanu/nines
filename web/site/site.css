@@ -2639,7 +2639,6 @@ code {
 .nines-workflow-demo .workflow-step-number {
   font-variant-numeric: tabular-nums;
   font-size: 11px;
-  margin-right: 6px;
 }
 .nines-workflow-demo .workflow-receipt {
   display: flex;
