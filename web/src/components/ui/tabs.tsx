@@ -97,12 +97,15 @@ function TabsTrigger({
   disabled = false,
   title,
   className,
+  icon,
   children,
 }: {
   value: string;
   disabled?: boolean;
   title?: string;
   className?: string;
+  /** Leading content, spaced by Astryx; the label stays the accessible name. */
+  icon?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { base, disabled: blocked } = useTabs();
@@ -119,6 +122,7 @@ function TabsTrigger({
       className={className}
       value={value}
       label={label}
+      icon={icon}
       panelId={panelId(base, value)}
       aria-disabled={disabled || undefined}
       data-replay-label={replayLabels.has(label) ? label : undefined}

@@ -62,10 +62,15 @@ export function WorkflowIllustration() {
           aria-label="Example workflow steps"
         >
           {steps.map((step, index) => (
-            <TabsTrigger key={step.id} value={step.id}>
-              <span className="workflow-step-number" aria-hidden="true">
-                {index + 1}
-              </span>
+            <TabsTrigger
+              key={step.id}
+              value={step.id}
+              icon={
+                <span className="workflow-step-number" aria-hidden="true">
+                  {index + 1}
+                </span>
+              }
+            >
               {step.label}
             </TabsTrigger>
           ))}

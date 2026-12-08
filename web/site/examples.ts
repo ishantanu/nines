@@ -1,4 +1,10 @@
+import chart from "../../charts/nines/Chart.yaml?raw";
 import sdk from "../../examples/go-client/main.go?raw";
+
+// The release process pins the chart to the version being released, so the
+// download snippet follows it without a second place to update.
+const release = /^appVersion:\s*(v\S+)\s*$/m.exec(chart)?.[1];
+if (!release) throw new Error("charts/nines/Chart.yaml has no appVersion");
 
 export const examples = [
   {
@@ -60,15 +66,23 @@ nines --offline validate -f support-completion.slo.yaml`,
     description:
       "Keep the definition in Git. Validate its contract and render recording and severity-based alert rules before connecting to any provider.",
     language: "Shell",
-    code: `# Build once from a source checkout, or use the alpha binary.
-go build -o bin/nines ./cmd/nines
+    code: `# Download the CLI for this machine and check it against SHA256SUMS.
+# On Windows, download the .zip from github.com/ishantanu/nines/releases.
+VERSION=${release}
+OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+ARCH=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
+ARCHIVE="nines_\${VERSION}_\${OS}_\${ARCH}.tar.gz"
+BASE="https://github.com/ishantanu/nines/releases/download/\${VERSION}"
+curl -fsSL -O "$BASE/$ARCHIVE" -O "$BASE/SHA256SUMS"
+sha256sum --check --ignore-missing SHA256SUMS
+mkdir nines && tar -xzf "$ARCHIVE" -C nines && cd nines
 
-bin/nines validate --offline -f examples/api-availability.slo.yaml --agent
+./nines validate --offline -f examples/api-availability.slo.yaml --agent
 
-bin/nines rules generate --offline \\
+./nines rules generate --offline \\
   -f examples/api-availability.slo.yaml --tenant commerce
 
-bin/nines capabilities --offline --agent`,
+./nines capabilities --offline --agent`,
     note: "Offline validation does not check whether provider metrics exist. Generated rules are YAML output; this command does not deploy them.",
     path: "docs/cli.md",
     link: "CLI reference",
