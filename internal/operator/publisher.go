@@ -272,10 +272,10 @@ func (p *Publisher) Inspect(ctx context.Context, s model.SLO, target rules.Targe
 		if condition.Type != "Ready" || condition.ObservedGeneration != current.Metadata.Generation {
 			continue
 		}
-		age := now.Sub(condition.LastTransitionTime)
-		if condition.LastTransitionTime.IsZero() || age > 2*time.Minute || age < -5*time.Second {
-			return stage("submitted", "operator_status_stale", "Published configuration exists, but operator evidence is stale.", "Check controller leadership and scheduling, then refresh status."), unknown
-		}
+		// lastTransitionTime changes only when the condition does, so a Ready
+		// condition is old for as long as the SLO stays healthy. Freshness comes
+		// from the evaluation's observedAt, which the operator refreshes on
+		// every pass.
 		if condition.Status != "True" {
 			return stage("failed", "operator_reconcile_failed", "The operator has not configured this revision successfully.", "Inspect the SLO conditions and controller logs for project, route or ownership failures."), unknown
 		}
