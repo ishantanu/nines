@@ -112,6 +112,7 @@ python3 scripts/release/source.py --publication
 - Rehearse an upgrade from `v0.1.0-alpha.4`: CI's upgrade test covers the database, and the operator test covers the v1beta1 CRD migration.
   - On a clean Prometheus and Mimir deployment, verify sign-in, CLI reads, collection, automatic recording and burn rules, and their current runtime output.
   - Install the chart from the checkout on a disposable cluster (`make test-helm`).
+  - Run the alerting path on a disposable cluster (`make test-alerting`): a portal SLO, the operator container, Prometheus Operator, Alertmanager and a burn in Nines.
   - Never run destructive verifiers against a user's normal playground.
 
 After the tested commit is merged, create the tag:

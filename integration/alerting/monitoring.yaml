@@ -1,0 +1,73 @@
+# A Prometheus and an Alertmanager run by Prometheus Operator, selecting rules
+# and pod monitors by the labels charts/nines/examples/prometheus-operator.yaml
+# uses. Prometheus Operator names their Services prometheus-operated and
+# alertmanager-operated, which the preset's URLs point at.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus
+  namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: nines-alerting-prometheus
+rules:
+  - apiGroups: [""]
+    resources: [pods, services, endpoints]
+    verbs: [get, list, watch]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: nines-alerting-prometheus
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: nines-alerting-prometheus
+subjects:
+  - kind: ServiceAccount
+    name: prometheus
+    namespace: monitoring
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Prometheus
+metadata:
+  name: main
+  namespace: monitoring
+spec:
+  image: quay.io/prometheus/prometheus:v3.5.1@sha256:38c3b05c3bc744ff1b0b7b4eb82196026442845e62a1e2073795565da506d7a2
+  version: v3.5.1
+  replicas: 1
+  serviceAccountName: prometheus
+  scrapeInterval: 5s
+  evaluationInterval: 5s
+  ruleSelector:
+    matchLabels:
+      release: kube-prometheus-stack
+  ruleNamespaceSelector: {}
+  podMonitorSelector:
+    matchLabels:
+      release: kube-prometheus-stack
+  podMonitorNamespaceSelector: {}
+  alerting:
+    alertmanagers:
+      - namespace: monitoring
+        name: alertmanager-operated
+        port: web
+        apiVersion: v2
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Alertmanager
+metadata:
+  name: main
+  namespace: monitoring
+spec:
+  image: quay.io/prometheus/alertmanager:v0.29.0@sha256:88743b63b3e09ea6e31e140ced5bf45f4a8e82c617c2a963f78841f4995ad1d7
+  version: v0.29.0
+  replicas: 1
+  # The Secret run.sh creates, holding alertmanager.yaml with the token.
+  configSecret: alertmanager-nines

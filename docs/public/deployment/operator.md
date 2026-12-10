@@ -333,6 +333,23 @@ make test-operator
   - CI requires the real cases to run and the container checks to succeed.
   - Run these checks on the exact candidate commit before release.
 
+## Run the alerting path on kind
+
+```sh
+make test-alerting
+```
+
+- Requires Docker, kind 0.20 or later, kubectl, Helm, curl, shasum and Python. `KIND` and `HELM` may name the binaries.
+  - It creates its own kind cluster and kubeconfig, builds the server and operator images from the checkout, and removes the cluster and images afterwards. It never uses your current context.
+- It installs the chart with its [Prometheus Operator preset](https://github.com/ishantanu/nines/blob/main/charts/nines/examples/prometheus-operator.yaml), Prometheus Operator v0.94.1, and a Prometheus and an Alertmanager it runs.
+- It checks the whole path a user relies on:
+  - An SLO saved in the portal is published and the operator container deploys its `PrometheusRule`.
+  - Prometheus scrapes the server and operator through the chart's PodMonitor and loads the generated rules without errors.
+  - The portal shows the operator's deployment and evaluation evidence.
+  - Synthetic traffic at a 100x burn fires the critical alert before the warning; Alertmanager delivers both, with an `alerts`-only token, to Nines, which opens a burn linked to the SLO.
+  - When traffic recovers, both alerts resolve and the burn moves to monitoring.
+- Windows are minutes long so a cycle takes about five minutes; the rule shapes match a 28-day SLO. Traffic is a recording rule, not scraped requests.
+
 ## Reviewed agent changes
 
 - Portal-managed operator destinations participate in the server's [action-time safety and post-change observation](../intent-governance.md#action-time-safety-checks).

@@ -183,11 +183,14 @@ func TestPortalStatusCannotReusePreviousRevisionOrOldEvidence(t *testing.T) {
 	if e.State != "stale" {
 		t.Fatal(e)
 	}
+	// Ready for an hour with a fresh evaluation is current, not stale: the
+	// condition's lastTransitionTime only moves when Ready changes.
 	current.Status.Conditions[0].LastTransitionTime = old
+	current.Status.Evaluation.ObservedAt = &now
 	kube.put(current)
 	d, e = manager.Inspect(ctx, s, now)
-	if d.Code != "operator_status_stale" || e.State != "unknown" {
-		t.Fatal(d, e)
+	if d.State != "configured" || e.State != "evaluating" {
+		t.Fatal("a long-healthy SLO looked stale", d, e)
 	}
 	current.Metadata.Annotations[k.PortalTenant] = "another"
 	if _, err := RuleRevision(current, publisher.Tenant); err == nil {
