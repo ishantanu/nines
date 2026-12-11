@@ -1,50 +1,126 @@
 # Nines v0.1.0-beta.1
 
-The first beta of the self-hosted SLO and critical user journey platform.
+**The first beta of Nines**, the self-hosted platform for SLOs, error budgets and critical user journeys. Define reliability as code, get burn-rate alerts you can act on, and see which user journeys are at risk, on your own Prometheus or Grafana Mimir.
 
-- The stable core is beta: SLO and journey definitions, collection, burn alerts, error budgets, the portal, CLI, HTTP API, Go client, MCP adapter, identity and tenancy, and the Kubernetes operator. Each capability's level is in [feature maturity](maturity.md).
-- Prometheus and Grafana Mimir are the primary supported telemetry backends, tested end to end with generated recording and burn-rate rules. The other providers are experimental.
-- From this release, the [compatibility and deprecation policy](compatibility.md) applies: anything it covers changes only through announced deprecations with a migration path.
-- Experimental features stay off unless a server turns them on, and may still change in any release.
-- Please report bugs and feature requests through GitHub Issues.
+- **SLOs in a few lines of YAML**, with Google SRE workbook alerts by default.
+- **Burn alerts that survive edits and data gaps**, carry the owner and runbook, and warn you when an SLO is not being measured.
+- **Install on Kubernetes with one Helm command**, from signed images.
+- **Add teams without a restart**, and let people set their own passwords.
+- **A compatibility promise.** From this release, the stable core changes only through announced deprecations.
 
-## Changes since alpha.4
+Try it in a minute with the [quick start](#quick-start). Coming from an alpha? Read the [upgrade notes](#upgrade-notes) first: some changes need action.
 
-- **A versioned resource format.** Definitions are written as [`nines.dev/v1beta1`](resource-format.md): durations as strings (`window: 28d`), documented defaults reported as notes, the SRE workbook burn alerts when `policies` is omitted, and journey links that take their dimension from the linked SLO. Exports, templates, native imports and the portal's YAML views use v1beta1, and re-applying an export plans as unchanged. `nines.dev/v1alpha1` is still accepted and now deprecated.
-- **A [compatibility and deprecation policy](compatibility.md)**, with one list of deprecations driving an HTTP `Warning: 299` header, a CLI warning, the Go client's `OnWarning` and Kubernetes CRD warnings.
-- **[Feature maturity](maturity.md):** every capability is beta or experimental. Experimental features are off unless `NINES_FEATURES` lists them; turned-off features disappear from the portal and their API calls return HTTP 404 with the fix.
-- **Recorded database migrations** applied once at startup under a lock. A release refuses to start against a database a newer release has migrated, and CI upgrades databases created by every published release.
-- **A complete [HTTP API contract](api.md).** Every stable route is in the [OpenAPI document](https://github.com/ishantanu/nines/blob/v0.1.0-beta.1/api/openapi/v1alpha1.yaml), with schemas generated from the server's Go types, real responses checked against them, and a test that the Go client calls only documented operations.
-- **A [Helm chart](deployment/kubernetes.md#install-with-helm)** for the server with an external PostgreSQL, the optional operator and its CRDs: one `helm install` with secure defaults, a generated administrator password, and telemetry settings. Released charts are pinned to this release's image digests and signed like the images.
-- **[Tenants without a restart](platform-administration.md#tenants).** Platform administrators create, rename, retire and delete tenants in the admin console, through the platform API or with `nines admin tenants`. Each new tenant gets its own storage, collection and background work at once, on every server and collector process. Tenants from configuration files are unchanged.
-- **Setup links instead of administrator-set passwords.** A new local account, including a new tenant's first owner, chooses its own password through a one-time, expiring link. Administrators can issue a new link for a lost link or a forgotten password.
-- **[Monitor Nines itself](deployment/monitoring.md):** traces, metrics and logs for requests by exact route, collection, tenant management and sign-in, with suggested alerts.
-- **The demo shows every SLO type**, read through Nines' normal collection from an in-process synthetic source.
-- **Experimental [budget burns](budget-burns.md)** (`NINES_FEATURES=burns`) are the error budget side of an incident: critical burn alerts and pages from your incident tool open them, each reports the error budget it spent with unknowns kept unknown and says whether an SLO caught it, and each links to the incident in your tool and its postmortem, with action items that change SLOs and journeys. Burns close themselves after an hour without alerts.
-- **Experimental [workflows and skills as code](workflows-as-code.md)** (`NINES_FEATURES=workflows`): teams build reliability workflows on a drag-and-drop canvas or as YAML, and the agent skills they run. A person other than the author approves each revision before it runs. Workflows start from burns, schedules or budget states, open real reviews, wait for approval, add action items and send signed webhook events. Skills carry their own evals, checked offline in CI and against the model before approval.
-- **A denser portal overview.** Counts of objectives meeting target, burning budget, with unknown or missing data and with burn-rate alerts; a chart of an objective's SLI against its SLO target over the SLO window, beside each critical user journey's steps and the SLOs they depend on; and a table of objectives with target, window, attainment, budget, burn rate and status. The SLOs page has one toolbar with a sort menu, and on wide screens the tenant switcher and the light and dark switch move into the sidebar.
-- **Tested in a real browser.** On every pull request that changes code, Chromium runs against the real server and database: journeys for defining an SLO and reading its status and error budget (including a conflicting edit), setup links, a tenant's lifecycle in the platform console (create, first owner's setup link, retire, delete), SLO labels and the experimental budget burns, workflows and skill evaluations, plus layout checks that open every page and dialog at desktop and phone sizes. A page tour and a route tour cover every page and GET route against the synthetic demo.
-- **Security:** built with Go 1.27.5, which fixes six Go standard library vulnerabilities that affect v0.1.0-alpha.4.
-- Fixes: SLOs published through the operator no longer show stale evidence after two minutes; tall dialogs scroll; reasons for platform changes are optional; `nines login` explains an API key from the environment that the server rejected; the portal's YAML round trip, journey link dimensions and a demo seeding race.
+## Highlights
+
+### SLOs in a few lines
+
+The new [`nines.dev/v1beta1`](resource-format.md) format uses readable durations and sensible defaults. This is a complete SLO:
+
+```yaml
+apiVersion: nines.dev/v1beta1
+kind: ServiceLevelObjective
+metadata:
+  name: api-availability
+  project: production
+spec:
+  displayName: API availability
+  service: gateway
+  target: 0.999
+  queries:
+    good: sum(increase(http_requests_total{code!~"5.."}[1m]))
+    total: sum(increase(http_requests_total[1m]))
+```
+
+- Leave out the window and alert policies, and you get 28 days and the SRE workbook's burn-rate alerts, scaled to that window. Nines tells you every default it applied.
+- One format everywhere: the CLI, API, portal, Go client and Kubernetes. Export, edit and re-apply without surprise changes.
+- Existing `nines.dev/v1alpha1` files keep working, and `nines export` converts them. Kubernetes resources need a [one-time migration](deployment/operator.md#upgrade-to-v1beta1).
+
+### Burn alerts you can rely on
+
+- **Alerts keep working when you edit an SLO.** In the alphas, an edit or one missed rule evaluation could silence burn alerts. Alerts now follow what is measured, so changing a target, name or policy keeps their history.
+- **You hear about missing data.** The new `NinesSLOMeasurementMissing` alert fires when an SLO stops being measured.
+- **The right team gets the page, with what it needs.** Alerts carry the service to route on, plus the owner, runbook and SLO page when you configure them.
+- **Safer release gates.** `nines budget --check` now tells "out of budget" apart from "not enough data yet", so a new SLO does not fail CI for the wrong reason.
+
+### One command on Kubernetes
+
+```sh
+helm install nines oci://ghcr.io/ishantanu/charts/nines --version 0.1.0-beta.1 \
+  --namespace nines --create-namespace --set database.existingSecret=nines-database
+```
+
+- The new [Helm chart](deployment/kubernetes.md#install-with-helm) has secure defaults and a generated administrator password, and can install the operator too. It needs a PostgreSQL database.
+- With Prometheus Operator, a ready-made preset deploys burn alerts as `PrometheusRule` resources.
+- A database outage takes Nines out of service instead of restarting it in a loop.
+
+### Ready for many teams
+
+- **[Tenants without a restart](platform-administration.md#tenants).** Create, rename, retire and delete tenants in the admin console or with `nines admin tenants`. Every server picks up a new tenant within 10 seconds.
+- **Setup links instead of shared passwords.** New people choose their own password through a one-time, expiring link.
+- **Least privilege for alert senders.** A new `alerts` role can send alerts and nothing else, so a leaked Alertmanager credential cannot edit SLOs.
+
+### A portal that shows what needs attention
+
+- **A new overview** leads with what is meeting target, burning budget, alerting or missing data. Below it, an SLI chart sits beside each user journey's steps and the SLOs behind them.
+- **Missing data stays visible.** Unknown is counted on its own, never as healthy.
+- **Find the SLO that matters.** Sort by remaining budget or burn rate, filter by type and label, and page through large inventories.
+- **A fuller demo** covers latency, freshness, session and throughput SLOs, with nothing to connect.
+
+### Safer to run and upgrade
+
+- **[Monitor Nines itself](deployment/monitoring.md).** Prometheus metrics, traces and logs, with suggested alerts for when Nines stops evaluating SLOs.
+- **Predictable under load.** Requests and database statements have time limits, so a runaway query cannot tie up a tenant's database connections.
+- **Safer upgrades.** Database migrations are recorded, run once and run to completion. An older release refuses to start on a newer database.
+- **A complete [HTTP API contract](api.md).** Every stable route is in the [OpenAPI document](https://github.com/ishantanu/nines/blob/v0.1.0-beta.1/api/openapi/v1alpha1.yaml), checked against real responses.
+- **Signed downloads.** Archives, images and the chart are all signed with Cosign.
+- **Security:** built with Go 1.27.5, which fixes six Go standard library vulnerabilities that affect `v0.1.0-alpha.4`.
+
+### Clear promises, tested
+
+- **[Feature maturity](maturity.md)** says whether each capability is beta or experimental, and experimental features stay off until you turn them on.
+- **The [compatibility policy](compatibility.md)** covers the beta features: breaking changes come with warnings and a migration path.
+- **Tested the way you use it.** Pull requests that change code run in a real browser against a real server and database, with real Prometheus and Mimir, and upgrade databases from every published release.
+
+### Experimental: new to try
+
+Off by default; they may change in any release.
+
+- **[Budget burns](budget-burns.md)** (`NINES_FEATURES=burns`): see how much error budget an incident cost, whether an SLO caught it, and what to fix. They link to your incident tool rather than replacing it.
+- **[Workflows and skills as code](workflows-as-code.md)** (`NINES_FEATURES=workflows`): build reliability workflows on a drag-and-drop canvas or in YAML, with agent skills. A person other than the author approves every change before it runs.
+
+### Also fixed
+
+- SLOs published through the operator no longer show stale evidence after two minutes.
+- Several server replicas can start together on an empty database.
+- Tall dialogs scroll, and the chart time picker fits on a phone.
+- `nines login` explains when the server rejected an API key from your environment.
+
+The [changelog](https://github.com/ishantanu/nines/blob/v0.1.0-beta.1/CHANGELOG.md) lists every change.
 
 ## Upgrade notes
 
 The [upgrade guide](upgrading.md) has the steps for every upgrade and the notes for earlier releases.
 
-- **Burn alerts no longer go silent after an edit or a short gap.** Generated interval series are keyed on what they measure, not on the SLO revision, so editing a target, name or policy keeps alerts working. New definitions default `minCoverage` to 0.8 instead of 1, and a new `NinesSLOMeasurementMissing` warning fires when an SLO is not being measured. SLOs saved earlier keep `minCoverage: 1`; re-apply their YAML without it to adopt the new default. Redeploy rules (automatic deployment does this) so they pick up the new labels; alerts already firing restart their `for` timer once.
-- **Alerts you can route and act on.** Generated alerts carry `service` and `owner` labels to route on, and `runbook_url` and `slo_url` annotations that open the runbook and the SLO's page. See [routing](deployment/metrics-and-rules.md#generated-alerts-edits-and-missing-data).
-- **Default burn-rate alerts follow the SLO window.** The standard alerts spend 2%, 5% and 10% of the budget in their long windows, but used the 30-day rates 14.4, 6 and 1 for every window. They now scale to the SLO window, never below 1: 13.44, 5.6 and 1 for the default 28 days. The CLI and portal single-policy defaults scale the same way. SLOs saved earlier keep their rates until their YAML is applied again.
-- **Long schema migrations no longer crash-loop the server.** Migrations run to completion and log each step, each database connection attempt has its own 10-second timeout, and the server answers `/livez` while it starts, with `/healthz` and every other route returning 503 until it is ready. Point liveness probes at `/livez` and readiness probes at `/healthz`.
-- **The SLO and journey lists are paged.** `GET /api/slos` and `GET /api/journeys` return up to 100 items (set `limit` up to 500) with a `Link: <…>; rel="next"` header while more remain. Responses are still JSON arrays, so a client that reads only the first page keeps working but sees at most 100 items: follow the `Link` header, as the portal does. The MCP `list_slos` and `list_journeys` tools return `{items, nextCursor}` pages. See [pages](api.md#pages).
-- **API requests have a 30-second deadline.** A request past it is cancelled with its database and provider work and returns `504` with `Retry-After: 1`. On-demand collection, Git proposals and intent backtests and evidence keep longer budgets. Change the default with `NINES_REQUEST_TIMEOUT`; request headers are limited to 32 KiB. See [timeouts](api.md#timeouts).
-- **Database statements have default limits:** 15 seconds per statement, 5 seconds per lock wait and 30 seconds for an idle open transaction. Migrations and tenant deletion run without them, and a request cut off by a limit returns `503` with `Retry-After: 1`. Raise a limit with a parameter of the same name in the database URL, such as `?statement_timeout=60s`.
-- Back up the complete PostgreSQL database, tenant and authentication files and the managed-connection encryption key before replacing a persistent instance. See [backup, restore and upgrades](deployment/backup-and-restore.md).
+### Action needed
+
+- **Back up first.** Back up the complete PostgreSQL database, tenant and authentication files and the managed-connection encryption key before replacing a persistent instance. See [backup, restore and upgrades](deployment/backup-and-restore.md).
   - Migrations are recorded and cannot be undone by starting an older release: rolling back means restoring the backup.
 - **Experimental features are now off by default.** If you use Create from a goal, reliability reviews, workflows, agent evidence, session replay, Sloth and Pyrra migration, observed dependency discovery or budget burns, list them in `NINES_FEATURES` (or set it to `all`). A tenant that uses an experimental telemetry provider (VictoriaMetrics, Datadog, New Relic, Dash0 or Google Cloud) stops startup with the setting to add.
 - **Breaking for operator users:** the SLO, journey and binding CRDs serve `nines.dev/v1beta1` only. Upgrade with the transitional CRDs and the one-time migration Job, following [upgrade to v1beta1](deployment/operator.md#upgrade-to-v1beta1). `nines operator convert` converts GitOps manifests offline.
+- **Burn alerts no longer go silent after an edit or a short gap.** Generated interval series are keyed on what they measure, not on the SLO revision, so editing a target, name or policy keeps alerts working. New definitions default `minCoverage` to 0.8 instead of 1, and a new `NinesSLOMeasurementMissing` warning fires when an SLO is not being measured. SLOs saved earlier keep `minCoverage: 1`; re-apply their YAML without it to adopt the new default. Redeploy rules (automatic deployment does this) so they pick up the new labels; alerts already firing restart their `for` timer once.
+- **Alertmanager routes and silences.** Generated alerts no longer carry `nines_revision`. Match on `nines_slo`, `service` or `owner` instead.
+- **The SLO and journey lists are paged.** `GET /api/slos` and `GET /api/journeys` return up to 100 items (set `limit` up to 500) with a `Link: <…>; rel="next"` header while more remain. Responses are still JSON arrays, so a client that reads only the first page keeps working but sees at most 100 items: follow the `Link` header, as the portal does. The MCP `list_slos` and `list_journeys` tools return `{items, nextCursor}` pages. See [pages](api.md#pages).
+- Experimental incidents are now **budget burns**: turn them on with `NINES_FEATURES=burns` (`incidents` still works), and point alert senders at `/api/burns/alerts` instead of `/api/incidents/alerts`; the other `/api/incidents` routes are now `/api/burns`. Burns can no longer be declared or moved by hand, and postmortems are no longer written in reviews: link the postmortem on the burn. Postmortems saved earlier stay readable on their reviews.
+
+### Good to know
+
+- **Alerts you can route and act on.** Generated alerts carry `service` and `owner` labels to route on, and `runbook_url` and `slo_url` annotations that open the runbook and the SLO's page. See [routing](deployment/metrics-and-rules.md#generated-alerts-edits-and-missing-data).
+- **Default burn-rate alerts follow the SLO window.** The standard alerts spend 2%, 5% and 10% of the budget in their long windows, but used the 30-day rates 14.4, 6 and 1 for every window. They now scale to the SLO window, never below 1: 13.44, 5.6 and 1 for the default 28 days. The CLI and portal single-policy defaults scale the same way. SLOs saved earlier keep their rates until their YAML is applied again.
+- **Long schema migrations no longer crash-loop the server.** Migrations run to completion and log each step, each database connection attempt has its own 10-second timeout, and the server answers `/livez` while it starts, with `/healthz` and every other route returning 503 until it is ready. Point liveness probes at `/livez` and readiness probes at `/healthz`.
+- **API requests have a 30-second deadline.** A request past it is cancelled with its database and provider work and returns `504` with `Retry-After: 1`. On-demand collection, Git proposals and intent backtests and evidence keep longer budgets. Change the default with `NINES_REQUEST_TIMEOUT`; request headers are limited to 32 KiB. See [timeouts](api.md#timeouts).
+- **Database statements have default limits:** 15 seconds per statement, 5 seconds per lock wait and 30 seconds for an idle open transaction. Migrations and tenant deletion run without them, and a request cut off by a limit returns `503` with `Retry-After: 1`. Raise a limit with a parameter of the same name in the database URL, such as `?statement_timeout=60s`.
 - Existing `nines.dev/v1alpha1` YAML keeps working and is stored unchanged; Nines warns where it is used. Convert at your own pace with `nines export`.
 - Platform administrators can now use the platform API from the CLI after `nines auth login`; API keys and service accounts still cannot. The platform API no longer sets passwords through `users/update`: issue a setup link instead.
-- Experimental incidents are now **budget burns**: turn them on with `NINES_FEATURES=burns` (`incidents` still works), and point alert senders at `/api/burns/alerts` instead of `/api/incidents/alerts`; the other `/api/incidents` routes are now `/api/burns`. Burns can no longer be declared or moved by hand, and postmortems are no longer written in reviews: link the postmortem on the burn. Postmortems saved earlier stay readable on their reviews.
 - Creating tenants in the console needs the identity service and PostgreSQL. Servers without identity keep tenants in configuration only.
 - On Kubernetes, the [Helm chart](deployment/kubernetes.md#install-with-helm) is new and optional; the plain manifests are unchanged apart from their image tags.
 
@@ -58,7 +134,7 @@ The [upgrade guide](upgrading.md) has the steps for every upgrade and the notes 
 
 ## Deprecations
 
-- `nines.dev/v1alpha1` ServiceLevelObjective, CriticalUserJourney, MeasurementBinding and ServiceDependencyMap documents are deprecated in favour of `nines.dev/v1beta1`. They stay accepted through every 1.x release and are removed no earlier than v2.0.0; `nines export` prints any stored definition as v1beta1.
+- `nines.dev/v1alpha1` `ServiceLevelObjective`, `CriticalUserJourney`, `MeasurementBinding` and `ServiceDependencyMap` documents are deprecated in favour of `nines.dev/v1beta1`. They stay accepted through every 1.x release and are removed no earlier than `v2.0.0`; `nines export` prints any stored definition as `v1beta1`.
 
 Deprecations are announced here, warned about where they are used, and listed in the [compatibility and deprecation policy](compatibility.md).
 
