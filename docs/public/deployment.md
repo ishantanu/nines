@@ -6,7 +6,7 @@ Nines supports a server/portal deployment and a standalone Kubernetes operator.
 - The operator uses GitOps CRDs and Kubernetes RBAC without a Nines server or database.
 - The server can also publish reviewed portal SLOs to the operator through a namespace-scoped bridge.
 - Start with a local demo, then choose a single-instance deployment.
-- The project currently requires Go 1.27.4 to build from source.
+- The project currently requires Go 1.27.5 to build from source.
 - Node 24 is needed to rebuild the UI or product site.
 
 * **Local integration playground**: [Prometheus playground](deployment/playground.md) · Synthetic traffic, recording and burn-rate rules; optional Mimir profile

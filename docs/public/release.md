@@ -85,7 +85,7 @@ git push origin v0.1.0-beta.1
 
 ## Before the first push
 
-From a clean checkout with Go 1.27.4, Node 24, Python 3 and Docker Compose:
+From a clean checkout with Go 1.27.5, Node 24, Python 3 and Docker Compose:
 
 ```sh
 npm ci --prefix web --no-audit --no-fund

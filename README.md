@@ -64,7 +64,7 @@ Service level objectives and critical user journeys as versioned YAML, with a po
    cd nines
    ```
 
-2. Start the in-memory demo with Go 1.27.4 or later:
+2. Start the in-memory demo with Go 1.27.5 or later:
 
    ```sh
    go run ./cmd/server -demo
@@ -205,7 +205,7 @@ Start with the [hosted documentation](https://ishantanu.github.io/nines/docs/).
 
 ## Development
 
-- Requires Go 1.27.4, Node 24, npm and Python 3.9 or later.
+- Requires Go 1.27.5, Node 24, npm and Python 3.9 or later.
 - Build the frontend before Go, which embeds the generated assets.
 
 ```sh

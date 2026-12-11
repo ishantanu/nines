@@ -117,6 +117,7 @@ The first beta. The stable core is now covered by the [compatibility and depreca
 
 ### Dependencies
 
+- **Security: Go 1.27.5 and `golang.org/x/net` 0.64.0.** They fix six Go standard library vulnerabilities in code Nines reaches (GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052). v0.1.0-alpha.4 was built with Go 1.27.4; upgrade to get the fixes.
 - Dependencies: Prometheus 0.316, aws-sdk-go-v2, x/crypto 0.60, metricsql, OpenTelemetry Go 1.48, OpenTelemetry JS 0.302/3.1 (moved together), go-oidc 3.22, lucide-react, setup-go and setup-node.
 - Go dependencies: the MCP Go SDK 1.9.0, AWS SDK for Go v2 (S3 1.117.0), `golang.org/x/oauth2` 0.38.0 and `spf13/pflag` 1.1.0. MCP tool errors still carry their error code and recovery as structured content, which the SDK no longer copies from the typed output.
 - **License notices for Astryx 0.7.20 and rrweb 2.4.0.** Neither release ships a license file in its npm packages, so the site and release notices use reviewed upstream copies pinned to their release tags.
