@@ -18,7 +18,7 @@ The Kubernetes operator is a first-class Nines deployment mode for GitOps-manage
 
 ## Render rules without running a controller
 
-Requires Go 1.27.4 to build the CLI. These commands need no running Nines server or Kubernetes cluster:
+Requires Go 1.27.5 to build the CLI. These commands need no running Nines server or Kubernetes cluster:
 
 ```sh
 make cli

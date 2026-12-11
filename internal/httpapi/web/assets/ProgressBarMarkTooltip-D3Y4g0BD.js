@@ -1,1 +1,0 @@
-import{Ji as e,Sr as t}from"./main-D5K1gtSS.js";var n=e();function r({content:e,children:r}){return(0,n.jsx)(t,{content:e,placement:`above`,focusTrigger:`always`,children:r})}export{r as default};

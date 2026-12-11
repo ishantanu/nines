@@ -845,7 +845,7 @@ export function App() {
                 Run Nines with synthetic SLOs and critical user journeys. No
                 provider credentials or model account needed.
               </p>
-              <p className="requirements">Requires Go 1.27.3 or later.</p>
+              <p className="requirements">Requires Go 1.27.5 or later.</p>
             </div>
             <div className="quickstart-panel">
               <div className="quickstart-toolbar">

@@ -15,9 +15,9 @@
   },
   {
     "repository": "https://github.com/rrweb-io/rrweb",
-    "version": "2.3.1",
+    "version": "2.4.0",
     "file": "licenses/rrweb.LICENSE",
-    "sourceURL": "https://raw.githubusercontent.com/rrweb-io/rrweb/33ad9604e14a62426e04ac597e749fc7d7039935/LICENSE",
+    "sourceURL": "https://raw.githubusercontent.com/rrweb-io/rrweb/f992c038f96f9321c03ba6ae1b256a8a6cd238ee/LICENSE",
     "sha256": "e49e62397b603438476e0d6b5ca3b6e6d4f23a80594e596aff29ac04fa3e1b1c"
   },
   {
@@ -64,10 +64,10 @@
   },
   {
     "repository": "https://github.com/meta/astryx",
-    "version": "0.7.19",
+    "version": "0.7.20",
     "file": "licenses/astryx.LICENSE",
-    "sourceURL": "https://raw.githubusercontent.com/meta/astryx/cb7f3988b6e1b49e2b9aa4baad81bf7626568099/LICENSE",
+    "sourceURL": "https://raw.githubusercontent.com/meta/astryx/72a60512145a901766824eaa5af65836dffdf9b3/LICENSE",
     "sha256": "a6855be541fc8f446acd1bc4f2f8efce1ace6dce71dba32fcd8da553ee54b473",
-    "reviewNote": "Upstream repository LICENSE at the v0.7.19 tag; the published npm packages ship no license file. Identical to the copy recorded for 0.7.17."
+    "reviewNote": "Upstream repository LICENSE at the v0.7.20 tag; the published npm packages ship no license file. Identical to the copy recorded for 0.7.17."
   }
 ]
