@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -229,7 +230,13 @@ def collect(root, dest, targets=None, go_only=False, packages=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
-    parser.add_argument("--out", type=Path, required=True)
+    output = parser.add_mutually_exclusive_group(required=True)
+    output.add_argument("--out", type=Path)
+    output.add_argument(
+        "--check",
+        action="store_true",
+        help="check that every dependency has a notice, without keeping them",
+    )
     parser.add_argument(
         "--go-only",
         action="store_true",
@@ -242,12 +249,13 @@ if __name__ == "__main__":
         help="Go main package to inspect; may be repeated",
     )
     args = parser.parse_args()
-    items = collect(
-        args.root.resolve(),
-        args.out.resolve(),
-        go_only=args.go_only,
-        packages=args.packages,
-    )
+    with tempfile.TemporaryDirectory() as scratch:
+        items = collect(
+            args.root.resolve(),
+            (Path(scratch) / "LICENSES") if args.check else args.out.resolve(),
+            go_only=args.go_only,
+            packages=args.packages,
+        )
     print(
         json.dumps(
             {
