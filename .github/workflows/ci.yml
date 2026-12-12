@@ -131,10 +131,8 @@ jobs:
           make public-source
           cd dist/public-source
           go test ./cmd/nines ./internal/model
-      - name: Dependency vulnerability checks
-        run: |
-          npm audit --prefix web --audit-level=high
-          go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+      - name: Dependency vulnerability and license checks
+        run: make check-dependencies
       - name: Remove only this job's database
         if: always()
         shell: bash

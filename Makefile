@@ -1,4 +1,4 @@
-.PHONY: test-collector demo run build server cli mcp operator ui test test-providers test-integration test-mimir test-victoriametrics test-prometheus test-ceph test-operator test-helm test-alerting check-helm test-upgrade test-identity test-dependencies test-topology intent-eval intent-workflow-eval template-eval selection-eval check release-check public-source release site site-check lint lint-go lint-python check-api test-e2e
+.PHONY: test-collector demo run build server cli mcp operator ui test test-providers test-integration test-mimir test-victoriametrics test-prometheus test-ceph test-operator test-helm test-alerting check-helm test-upgrade test-identity test-dependencies test-topology intent-eval intent-workflow-eval template-eval selection-eval check release-check public-source release site site-check check-dependencies lint lint-go lint-python check-api test-e2e
 VERSION ?= dev
 RELEASE_TARGETS ?= linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64
 ui:
@@ -86,12 +86,20 @@ site:
 site-check:
 	python3 scripts/site/check.py
 
+# Known vulnerabilities in Go and npm dependencies, and a reviewed license
+# notice for every dependency the release images ship, as their build checks.
+check-dependencies:
+	npm audit --prefix web --audit-level=high
+	go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+	GOOS=linux GOARCH=amd64 python3 scripts/release/licenses.py --check
+
 # Run before committing: the checks of CI's lint, test and browser-journey
-# jobs, against a disposable database. Provider, container and upgrade
-# suites stay separate. Needs TEST_DATABASE_URL and the development tools.
+# jobs and its dependency checks, against a disposable database. Provider,
+# container and upgrade suites stay separate. Needs TEST_DATABASE_URL, the
+# development tools and network access.
 verify:
 	@test -n "$$TEST_DATABASE_URL" || (echo 'Set TEST_DATABASE_URL to a disposable PostgreSQL database'; exit 1)
-	$(MAKE) lint check-api
+	$(MAKE) lint check-api check-dependencies
 	npm test --prefix web
 	npm run test:charts --prefix web
 	npm run build --prefix web
