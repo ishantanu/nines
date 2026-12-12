@@ -13,7 +13,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 # Every published release. v0.1.0-alpha.1 and v0.1.0-alpha.2 were never
 # published (their releases are still drafts), so no database created by them
 # exists to upgrade. Add each new release here when it is published.
-versions=${NINES_UPGRADE_VERSIONS:-"v0.1.0-alpha.3 v0.1.0-alpha.4"}
+versions=${NINES_UPGRADE_VERSIONS:-"v0.1.0-alpha.3 v0.1.0-alpha.4 v0.1.0-beta.1"}
 repository=${NINES_UPGRADE_REPOSITORY:-ishantanu/nines}
 work=$(mktemp -d)
 container="nines-upgrade-$$"
