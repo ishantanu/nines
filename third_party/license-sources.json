@@ -69,5 +69,13 @@
     "sourceURL": "https://raw.githubusercontent.com/meta/astryx/72a60512145a901766824eaa5af65836dffdf9b3/LICENSE",
     "sha256": "a6855be541fc8f446acd1bc4f2f8efce1ace6dce71dba32fcd8da553ee54b473",
     "reviewNote": "Upstream repository LICENSE at the v0.7.20 tag; the published npm packages ship no license file. Identical to the copy recorded for 0.7.17."
+  },
+  {
+    "repository": "https://github.com/meta/astryx",
+    "version": "0.7.24",
+    "file": "licenses/astryx.LICENSE",
+    "sourceURL": "https://raw.githubusercontent.com/meta/astryx/43ab38621760cc135389f1e5ebfffaea134e4026/LICENSE",
+    "sha256": "a6855be541fc8f446acd1bc4f2f8efce1ace6dce71dba32fcd8da553ee54b473",
+    "reviewNote": "Upstream repository LICENSE at the v0.7.24 tag; the published npm packages ship no license file. Identical to the copy recorded for 0.7.17."
   }
 ]
