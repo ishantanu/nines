@@ -1,4 +1,4 @@
-.PHONY: test-collector demo run build server cli mcp operator ui test test-providers test-integration test-mimir test-victoriametrics test-prometheus test-ceph test-operator test-helm test-alerting check-helm test-upgrade test-identity test-dependencies test-topology intent-eval intent-workflow-eval template-eval selection-eval check release-check public-source release site site-check check-dependencies lint lint-go lint-python check-api test-e2e
+.PHONY: test-collector demo run build server cli mcp operator ui test test-providers test-integration test-mimir test-victoriametrics test-prometheus test-ceph test-operator test-helm test-alerting check-helm test-upgrade test-identity test-dependencies test-topology intent-eval intent-workflow-eval template-eval selection-eval check release-check public-source release site site-check check-dependencies lint lint-go lint-python check-api test-e2e test-fuzz
 VERSION ?= dev
 RELEASE_TARGETS ?= linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64
 ui:
@@ -27,6 +27,15 @@ test-integration:
 	@test -n "$$TEST_DATABASE_URL" || (echo 'Set TEST_DATABASE_URL to a dedicated test database'; exit 1)
 	go test -race -count=1 $(if $(COVERPROFILE),-covermode=atomic -coverpkg=./... -coverprofile=$(COVERPROFILE)) -json ./... > database-test-results.json || { python3 scripts/release/check-tests.py database-test-results.json --required database; exit 1; }
 	python3 scripts/release/check-tests.py database-test-results.json --required database
+# Search for inputs that crash the parsers, or that the API answers with an
+# internal error. FUZZTIME bounds each target. Go saves a failing input under
+# testdata/fuzz: commit it with the fix, and every later test run repeats it.
+FUZZTIME ?= 30s
+test-fuzz:
+	go test ./internal/service -run '^$$' -fuzz '^FuzzDefinitionYAML$$' -fuzztime $(FUZZTIME) -fuzzminimizetime 20x
+	go test ./internal/rules -run '^$$' -fuzz '^FuzzQueryValidation$$' -fuzztime $(FUZZTIME) -fuzzminimizetime 20x
+	go test ./internal/migrate -run '^$$' -fuzz '^FuzzConvert$$' -fuzztime $(FUZZTIME) -fuzzminimizetime 20x
+	go test ./internal/httpapi -run '^$$' -fuzz '^FuzzAPIRequest$$' -fuzztime $(FUZZTIME) -fuzzminimizetime 20x
 test-e2e:
 	@test -n "$$TEST_DATABASE_URL" || (echo 'Set TEST_DATABASE_URL to a PostgreSQL server where the suite may create and drop a database'; exit 1)
 	npm run build --prefix web

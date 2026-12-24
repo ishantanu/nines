@@ -199,6 +199,7 @@ func parseV1alpha1(body []byte, kind string) (Definition, error) {
 		if err := decodeDefinition(body, &g); err != nil {
 			return Definition{}, err
 		}
+		g.fillLists()
 		return Definition{DependencyMap: &g}, g.Validate()
 	case SLOKind:
 		d, err := ParseSLODefinition(body)
@@ -274,6 +275,7 @@ func parseV1beta1(body []byte, kind string) (Definition, error) {
 			return out, Invalid("%v", err)
 		}
 		g := ServiceDependencyMap(hub)
+		g.fillLists()
 		out.DependencyMap = &g
 		return out, g.Validate()
 	case v1beta1.WorkflowKind:

@@ -102,6 +102,34 @@ func (b MeasurementBinding) Validate() error {
 	}
 	return nil
 }
+
+// fillLists stores an omitted list as an empty one. Exports write [] for both,
+// so without this an exported map would read back with a different digest.
+func (g *ServiceDependencyMap) fillLists() {
+	if g.Spec.Dependencies == nil {
+		g.Spec.Dependencies = []v1.DeclaredDependency{}
+	}
+	for i := range g.Spec.Services {
+		if g.Spec.Services[i].SLORefs == nil {
+			g.Spec.Services[i].SLORefs = []string{}
+		}
+	}
+}
+
+// SameDefinition reports whether a saved revision holds the definition with
+// this digest, including a dependency map saved before omitted lists were
+// stored as empty ones.
+func (r TopologyRevision) SameDefinition(digest string) bool {
+	if r.Digest == digest {
+		return true
+	}
+	var g ServiceDependencyMap
+	if r.Kind != v1.DependencyMapKind || json.Unmarshal(r.Manifest, &g) != nil {
+		return false
+	}
+	g.fillLists()
+	return DefinitionDigest(g) == digest
+}
 func (g ServiceDependencyMap) Validate() error {
 	if err := topologyHeader(g.APIVersion, g.Kind, v1.DependencyMapKind, g.Metadata, g.Spec.DisplayName); err != nil {
 		return err

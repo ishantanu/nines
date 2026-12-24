@@ -160,7 +160,7 @@ func (s *Service) planTopology(ctx context.Context, d model.Definition) (Resourc
 	p.ExpectedRevision = old.Revision
 	p.Previous = ResourceRevision{old.Manifest, old.Revision, old.Digest}
 	p.Action = "update"
-	if p.Digest == old.Digest {
+	if old.SameDefinition(p.Digest) {
 		p.Action = "unchanged"
 	}
 	return p, nil
@@ -178,6 +178,9 @@ func (s *Service) applyTopology(ctx context.Context, d model.Definition, expecte
 		return ResourceRevision{}, err
 	}
 	next := model.TopologyRevision{Manifest: b, Kind: d.Kind(), ID: d.Metadata().Name, Digest: model.DefinitionDigest(d.Manifest()), AppliedAt: s.Now().UTC()}
+	if old, err := st.ReadTopology(ctx, next.Kind, next.ID, 0); err == nil && old.Revision == expected && old.SameDefinition(next.Digest) {
+		return ResourceRevision{old.Manifest, old.Revision, old.Digest}, nil
+	}
 	r, err := st.ApplyTopology(ctx, next, expected)
 	return ResourceRevision{r.Manifest, r.Revision, r.Digest}, err
 }

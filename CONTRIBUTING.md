@@ -27,7 +27,7 @@ The application server, CLI, client and MCP adapter are Go. Python is limited to
 
 ## Checks
 
-Before committing, run `make verify` with `TEST_DATABASE_URL` pointing at a disposable database. It runs the checks of CI's lint, test and browser-journey jobs: `make lint` and `make check-api`, `make check-dependencies` (known vulnerabilities in Go and npm dependencies, and a reviewed license notice for every dependency the release images ship), the portal tests and build (and fails if the embedded build is not staged), the PostgreSQL test suite, `make check build release-check site` and the browser journeys. Provider, container, Helm and upgrade suites stay separate; the targets below run them one at a time.
+Before committing, run `make verify` with `TEST_DATABASE_URL` pointing at a disposable database. It runs the checks of CI's lint, test and browser-journey jobs: `make lint` and `make check-api`, `make check-dependencies` (known vulnerabilities in Go and npm dependencies, and a reviewed license notice for every dependency the release images ship), the portal tests and build (and fails if the embedded build is not staged), the PostgreSQL test suite, `make check build release-check site` and the browser journeys. Provider, container, Helm, upgrade and fuzz suites stay separate; the targets below run them one at a time.
 
 ```sh
 make ui
@@ -43,6 +43,7 @@ make test-providers   # synthetic provider/API/CLI/MCP contracts; no paid keys
 make check
 make test-integration  # requires TEST_DATABASE_URL for a disposable database
 make test-e2e          # browser journeys: real server, Chromium, a database it creates and drops
+make test-fuzz         # searches for inputs that break the parsers or API; FUZZTIME=30s per target
 make test-collector    # owns disposable PostgreSQL; race contracts and synthetic load
 make test-mimir       # starts/removes only its own loopback Mimir fixture
 make test-victoriametrics # disposable backend, synthetic interval-count acceptance
