@@ -1,0 +1,1 @@
+import{Jr as e,wa as t}from"./main-7e1Hu3Xk.js";var n=t();function r({content:t,children:r}){return n.jsx(e,{content:t,placement:`above`,focusTrigger:`always`,children:r})}export{r as default};
