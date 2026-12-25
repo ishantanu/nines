@@ -3328,7 +3328,7 @@ paths:
     put:
       operationId: updateConnection
       summary: Update a managed connection
-      description: At the expected version; omitted credentials are kept unless cleared. Owner.
+      description: At the expected version; omitted credentials are kept unless cleared. Changing the query or ruler address needs the credentials again, or clears them. Owner.
       parameters:
         - $ref: '#/components/parameters/Tenant'
         - name: connection

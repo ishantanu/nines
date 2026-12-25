@@ -194,6 +194,50 @@ test("editing a managed account preserves route and does not require re-entering
   });
 });
 
+test("a changed address asks for the saved credential again", async () => {
+  await open({
+    id: "prod",
+    kind: "prometheus",
+    endpoint: "https://metrics.test/prometheus",
+    authentication: "bearer",
+    version: 1,
+  });
+  const token = () =>
+    document.getElementById(
+      "source-credential-bearerToken",
+    ) as HTMLInputElement;
+  expect(token().required).toBe(false);
+  await input("source-url", "https://metrics.test/prometheus/");
+  expect(token().required).toBe(false);
+  await input("source-url", "https://other.test/prometheus");
+  expect(token().required).toBe(true);
+  expect(document.body.textContent).toContain("Bearer token (enter again)");
+  expect(
+    document.getElementById(token().getAttribute("aria-describedby")!)
+      ?.textContent,
+  ).toContain("The address changed");
+  await input("source-url", "https://metrics.test/prometheus");
+  expect(token().required).toBe(false);
+});
+
+test("a connection without credentials can change its address freely", async () => {
+  await open({
+    id: "prod",
+    kind: "prometheus",
+    endpoint: "https://metrics.test",
+    authentication: "none",
+    version: 1,
+  });
+  await input("source-url", "https://other.test");
+  expect(
+    (
+      document.getElementById(
+        "source-credential-bearerToken",
+      ) as HTMLInputElement
+    ).required,
+  ).toBe(false);
+});
+
 test("Datadog native publication is an explicit opt-in without automatic deployment", async () => {
   await open();
   await select("source-kind", "datadog");

@@ -89,6 +89,7 @@ See the [deployment guides](deployment.md) for container, Linux, Kubernetes, ide
   - Set a private base64 32-byte `NINES_SOURCE_ENCRYPTION_KEY` to permit bearer credentials; keep it outside source control and back it up separately from the database.
   - The encrypted tokens are never included in GET responses.
   - Leaving a token blank on edit preserves it; clearing it is explicit.
+  - Changing the query or ruler address needs the credentials again. A saved credential is only sent to the address it was entered for.
   - Managed sources are stored in the tenant's PostgreSQL schema and restored on startup.
 - Mimir organization IDs must already be authorized by the tenant's trusted YAML source configuration.
   - Clients cannot select an arbitrary upstream organization.

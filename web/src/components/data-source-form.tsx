@@ -23,6 +23,7 @@ interface Connection {
   kind: string;
   endpoint: string;
   mimirOrgID?: string;
+  authentication?: string;
   version?: number;
   options?: Record<string, string>;
   collectionMode?: string;
@@ -48,6 +49,26 @@ interface Draft {
   reload: boolean;
   rulerURL: string;
   expectedVersion: number;
+}
+const trimmed = (url = "") => url.replace(/\/+$/, "");
+// The server sends saved credentials only to the addresses they were entered
+// for, so a new query or ruler address needs them again.
+function needsCredentialsAgain(connection: Connection | undefined, d: Draft) {
+  if (
+    !connection?.authentication ||
+    connection.authentication === "none" ||
+    d.clearCredentials
+  )
+    return false;
+  const url = trimmed(d.url);
+  if (url !== trimmed(connection.endpoint)) return true;
+  const ruler = trimmed(d.rulerURL);
+  return (
+    d.rulesEnabled &&
+    ruler !== "" &&
+    ruler !== url &&
+    ruler !== trimmed(connection.rules?.rulerURL)
+  );
 }
 export function DataSourceForm({
   scope,
@@ -124,6 +145,7 @@ export function DataSourceForm({
       setBusy(false);
     }
   }
+  const enterAgain = !!draft && needsCredentialsAgain(connection, draft);
   return (
     <>
       <div className="flex gap-2">
@@ -360,15 +382,27 @@ export function DataSourceForm({
                 <FormField
                   key={field.key}
                   htmlFor={`source-credential-${field.key}`}
-                  label={`${field.label}${connection ? " (leave blank to retain)" : field.required ? "" : " (optional)"}`}
+                  label={`${field.label}${enterAgain ? " (enter again)" : connection ? " (leave blank to retain)" : field.required ? "" : " (optional)"}`}
+                  description={
+                    enterAgain
+                      ? "The address changed. Saved credentials are sent only to the address they were entered for."
+                      : undefined
+                  }
                 >
                   <Input
                     id={`source-credential-${field.key}`}
                     type="password"
                     autoComplete="new-password"
                     maxLength={8192}
+                    aria-describedby={
+                      enterAgain
+                        ? `source-credential-${field.key}-description`
+                        : undefined
+                    }
                     required={
-                      field.required && (!connection || draft.clearCredentials)
+                      enterAgain ||
+                      (field.required &&
+                        (!connection || draft.clearCredentials))
                     }
                     value={draft.credentials[field.key] ?? ""}
                     onChange={(e) =>

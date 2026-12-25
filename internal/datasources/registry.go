@@ -279,6 +279,26 @@ func (r *Registry) referenced(ctx context.Context, name string) bool {
 	return false
 }
 
+// sameDestinations reports whether next sends credentials only where old did.
+func sameDestinations(old, next record) bool {
+	if old.URL != next.URL {
+		return false
+	}
+	if !next.RulesEnabled || next.RulerURL == "" || next.RulerURL == next.URL {
+		return true
+	}
+	return old.RulesEnabled && old.RulerURL == next.RulerURL
+}
+
+func hasCredential(credentials map[string]string) bool {
+	for _, value := range credentials {
+		if value != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // Save is called under the definition lock, preventing a reference from being
 // created concurrently with an endpoint identity change or deletion.
 func (r *Registry) Save(ctx context.Context, in Input) (ConnectionView, error) {
@@ -306,6 +326,16 @@ func (r *Registry) Save(ctx context.Context, in Input) (ConnectionView, error) {
 		return ConnectionView{}, model.Invalid("source is referenced by an SLO or measurement binding; create a new connection and review definition changes")
 	}
 	if old.Kind != v.Kind {
+		v.Secret = nil
+		v.CredentialFormat = ""
+	}
+	// Saved credentials go only to the addresses they were entered for.
+	// Otherwise whoever edits a connection could send one they never saw to
+	// another host or port, or in clear text.
+	if len(v.Secret) > 0 && !sameDestinations(old.record, v) {
+		if !in.ClearCredentials && in.BearerToken == "" && !hasCredential(in.Credentials) {
+			return ConnectionView{}, model.Invalid("the connection's address changed: enter its credentials again, or clear them")
+		}
 		v.Secret = nil
 		v.CredentialFormat = ""
 	}
