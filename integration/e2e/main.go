@@ -15,6 +15,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -120,6 +121,10 @@ func run() error {
 	if err = build.Run(); err != nil {
 		return fmt.Errorf("build the server: %w", err)
 	}
+	key := make([]byte, 32)
+	if _, err = rand.Read(key); err != nil {
+		return err
+	}
 	server := exec.CommandContext(ctx, binary, "-addr", addr)
 	// Only what the server needs: never the caller's whole environment,
 	// which may hold model provider keys. The journeys never call a model.
@@ -131,7 +136,9 @@ func run() error {
 		"AUTH_CONFIG_FILE="+authFile,
 		"NINES_PUBLIC_URL=http://"+addr,
 		"NINES_FEATURES=all",
-		"NINES_SOURCE_HOSTS=",
+		// Owners may add connections; nothing listens at these addresses.
+		"NINES_SOURCE_HOSTS=127.0.0.1",
+		"NINES_SOURCE_ENCRYPTION_KEY="+base64.StdEncoding.EncodeToString(key),
 	)
 	server.Stdout, server.Stderr = os.Stderr, os.Stderr
 	server.Cancel = func() error { return server.Process.Signal(syscall.SIGTERM) }
