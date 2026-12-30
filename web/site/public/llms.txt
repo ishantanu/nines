@@ -28,6 +28,7 @@ Nines is in beta: the stable core is feature complete and changes only through d
 - [GitHub reviews](https://ishantanu.github.io/nines/docs/github-reviews/): Explicitly publish a reviewed snapshot for a chosen PR commit; no SLO approval or application.
 - [Headless workflows](https://ishantanu.github.io/nines/docs/headless-workflows/): Preparation, independent review, application, verification and rollback.
 - [Prometheus and Mimir](https://ishantanu.github.io/nines/docs/deployment/metrics-and-rules/): Query authentication, tenant mapping and rule delivery.
+- [Threat model](https://ishantanu.github.io/nines/docs/threat-model/): What Nines protects, whom it trusts and what is left to the operator.
 - [Kubernetes operator](https://ishantanu.github.io/nines/docs/deployment/operator/): Reconcile SLO definitions and rules.
 - [Model evaluation](https://ishantanu.github.io/nines/docs/intent-evaluations/): Provider-neutral synthetic evaluation and documented limitations.
 

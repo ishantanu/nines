@@ -46,6 +46,7 @@ docker compose -p nines-playground -f compose.playground.yaml up --build -d
 - **Run a released image**: [Container images](deployment/container-images.md)
 - **Run Nines in Kubernetes**: [Server deployment](deployment/kubernetes.md) or [operator](deployment/operator.md)
 - **Configure Entra SSO, LDAP and tenant roles**: [Identity and tenants](deployment/identity-and-tenants.md)
+- **Check what Nines protects before sharing a server**: [Threat model](threat-model.md)
 
 ## Understand the measurements
 

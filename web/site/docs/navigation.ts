@@ -275,6 +275,11 @@ export const docGroups: DocGroup[] = [
         "Configure tenants, sources, identity and credentials.",
       ),
       page(
+        "threat-model",
+        "Threat model",
+        "See what Nines protects, whom it trusts and what is left to you.",
+      ),
+      page(
         "deployment/container-images",
         "Container images",
         "Run, verify and pin the published server and operator images.",
