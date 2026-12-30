@@ -8,6 +8,7 @@ import (
 	"crypto/cipher"
 	"encoding/base64"
 	"errors"
+	"net"
 	"net/url"
 	"sort"
 	"strings"
@@ -72,6 +73,9 @@ type Registry struct {
 	store                 store.Store
 	entries               map[string]entry
 	routes                ProviderRoutes
+	// unusable holds saved connections this process cannot open, so each is
+	// reported once.
+	unusable map[string]string
 }
 
 func New(ctx context.Context, repo identity.Repository, tenant string, reserved, hosts, orgs map[string]bool, key, directory string, st store.Store, policy ...ProviderRoutes) (*Registry, error) {
@@ -118,6 +122,53 @@ func New(ctx context.Context, repo identity.Repository, tenant string, reserved,
 		return nil
 	})
 	return r, err
+}
+
+// Refresh loads connections saved, changed or deleted by another process. One
+// this process cannot open, such as on a host it does not allow, stops being
+// used rather than keeping its earlier address or credential; report hears its
+// name once per change. Unchanged connections keep their client.
+func (r *Registry) Refresh(ctx context.Context, report func(name string, err error)) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var saved []record
+	if err := r.repo.View(ctx, func(tx identity.Tx) error {
+		rows, err := tx.List("data_source", r.tenant)
+		if err != nil {
+			return err
+		}
+		saved = make([]record, len(rows))
+		for i, row := range rows {
+			if err = decodeRecord(row, &saved[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	entries, unusable := make(map[string]entry, len(saved)), map[string]string{}
+	for _, v := range saved {
+		digest := model.DefinitionDigest(v)
+		if old, ok := r.entries[v.Name]; ok && model.DefinitionDigest(old.record) == digest {
+			entries[v.Name] = old
+			continue
+		}
+		err := error(model.Invalid("managed source conflicts with a configured source"))
+		if !r.reserved[v.Name] {
+			var next entry
+			if next, err = r.prepare(v); err == nil {
+				entries[v.Name] = next
+				continue
+			}
+		}
+		unusable[v.Name] = digest
+		if r.unusable[v.Name] != digest && report != nil {
+			report(v.Name, err)
+		}
+	}
+	r.entries, r.unusable = entries, unusable
+	return nil
 }
 func (r *Registry) Close()        { r.repo.Close() }
 func (r *Registry) Enabled() bool { return len(r.hosts) > 0 }
@@ -169,9 +220,19 @@ func (r *Registry) List() []ConnectionView {
 	}
 	return out
 }
+
+// validURL reports whether raw is a plain URL on an approved host. An approved
+// host without a port allows any port; with one, only that port.
 func (r *Registry) validURL(raw string) bool {
 	u, e := url.Parse(raw)
-	return e == nil && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == "" && (u.Scheme == "http" || u.Scheme == "https") && r.hosts[strings.ToLower(u.Hostname())]
+	if e != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return false
+	}
+	host, port := strings.ToLower(u.Hostname()), u.Port()
+	if port == "" {
+		port = map[string]string{"http": "80", "https": "443"}[u.Scheme]
+	}
+	return r.hosts[host] || r.hosts[net.JoinHostPort(host, port)]
 }
 func (r *Registry) prepare(v record) (entry, error) {
 	if !tenancy.ValidID(v.Name) || v.Name == "primary" || !managedKind(v.Kind) || !r.validURL(v.URL) {

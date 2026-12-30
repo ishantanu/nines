@@ -12,7 +12,8 @@ metadata:
     {{- include "nines.labels" . | nindent 4 }}
     app.kubernetes.io/name: nines
 spec:
-  # One collecting process: a second replica would collect and alert twice.
+  # One control plane: rule publication, notifications and workflows are not
+  # coordinated between replicas. Collection can be: see collectors.
   replicas: 1
   strategy:
     type: Recreate
@@ -46,47 +47,10 @@ spec:
         - name: nines
           image: {{ include "nines.image" (list .Values.image .) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args: ['-addr', '0.0.0.0:8080']
+          args: ['-addr', '0.0.0.0:8080'{{ if .Values.collectors.replicas }}, '-process-role=control-plane'{{ end }}]
           env:
             {{- include "nines.telemetryEnv" (list "nines-server" .) | nindent 12 }}
-            - name: DATABASE_URL
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.database.existingSecret }}
-                  key: {{ .Values.database.key }}
-            - name: NINES_PUBLIC_URL
-              value: {{ include "nines.publicURL" . | quote }}
-            - name: NINES_BOOTSTRAP_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "nines.credentialsSecret" . }}
-                  key: NINES_BOOTSTRAP_PASSWORD
-                  # Only local accounts with a bootstrap user need it.
-                  optional: {{ ne .Values.credentials.existingSecret "" }}
-            {{- with .Values.features }}
-            - name: NINES_FEATURES
-              value: {{ . | quote }}
-            {{- end }}
-            {{- if .Values.auth.config }}
-            - name: AUTH_CONFIG_FILE
-              value: /etc/nines/auth.yaml
-            {{- end }}
-            {{- if .Values.tenants.config }}
-            - name: TENANTS_FILE
-              value: /etc/nines/tenants.yaml
-            {{- end }}
-            {{- with .Values.connections.allowedHosts }}
-            - name: NINES_SOURCE_HOSTS
-              value: {{ join "," . | quote }}
-            - name: NINES_SOURCE_ENCRYPTION_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "nines.credentialsSecret" $ }}
-                  key: NINES_SOURCE_ENCRYPTION_KEY
-            {{- end }}
-            {{- with .Values.extraEnv }}
-            {{- toYaml . | nindent 12 }}
-            {{- end }}
+            {{- include "nines.serverEnv" . | nindent 12 }}
           {{- with .Values.extraEnvFrom }}
           envFrom:
             {{- toYaml . | nindent 12 }}

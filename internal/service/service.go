@@ -33,14 +33,18 @@ type Service struct {
 	KubernetesDiscovery kubediscovery.Reader
 	RuleManager         *rules.Manager
 	DynamicSource       func(string) (MetricSource, bool)
-	IntentDrafter       IntentDrafter
-	DefinitionMu        sync.Mutex
-	Sources             map[string]MetricSource
-	Store               store.Store
-	Journeys            store.JourneyStore
-	Demo                bool
-	TenantID            string
-	TenantName          string
+	// RefreshSources, when set, loads connections another process saved. It
+	// runs before each scheduled job, so a separate collector never uses a
+	// deleted connection or a replaced credential.
+	RefreshSources func(context.Context) error
+	IntentDrafter  IntentDrafter
+	DefinitionMu   sync.Mutex
+	Sources        map[string]MetricSource
+	Store          store.Store
+	Journeys       store.JourneyStore
+	Demo           bool
+	TenantID       string
+	TenantName     string
 	// renamed holds a display name changed while running; see DisplayName.
 	renamed    atomic.Pointer[string]
 	SourceKind string

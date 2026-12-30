@@ -72,6 +72,18 @@ CONFIGURATIONS = {
         "--set",
         "image.digest=sha256:" + "a" * 64,
     ],
+    "collectors": BASE
+    + [
+        "--set",
+        "collectors.replicas=2",
+        "--set",
+        "connections.allowedHosts={prometheus.monitoring.svc:9090}",
+        "--set",
+        "extraEnv[0].name=EXAMPLE,extraEnv[0].value=shared",
+        "--set",
+        "features=burns",
+    ],
+    "one collector": BASE + ["--set", "collectors.replicas=1"],
     "prometheus metrics": BASE
     + [
         "--set",
@@ -88,6 +100,8 @@ REFUSED = {
     "no database": [],
     "ingress without host": BASE + ["--set", "ingress.enabled=true"],
     "misspelled value": BASE + ["--set", "replicas=2"],
+    "too many collection workers": BASE
+    + ["--set", "collectors.replicas=2", "--set", "collectors.workers=33"],
     "unknown source kind": BASE + ["--set", "operator.sources.primary.kind=thanos"],
     "telemetry endpoint with credentials": BASE
     + ["--set", "telemetry.otlpEndpoint=http://user:pass@collector:4318"],
@@ -132,6 +146,40 @@ def render(name, flags):
     return [d for d in yaml.load_all(out.stdout, Loader=Strict) if d]
 
 
+def check_collectors(docs, server):
+    """Exactly one place collects, and collectors get the server's settings."""
+    found = [d for d in docs if d["metadata"]["name"] == "nines-collector"]
+    collector = next((d for d in found if d["kind"] == "Deployment"), None)
+    args = server["spec"]["template"]["spec"]["containers"][0]["args"]
+    if (collector is not None) != ("-process-role=control-plane" in args):
+        yield "the server must stop collecting exactly when collectors run"
+    if collector is None:
+        return
+    pod = collector["spec"]["template"]["spec"]
+    container = pod["containers"][0]
+    if "-process-role=collector" not in container["args"]:
+        yield "collectors must run the collector role"
+    own = {"OTEL_SERVICE_NAME"}
+    shared = [
+        [e for e in c["env"] if e["name"] not in own]
+        for c in (server["spec"]["template"]["spec"]["containers"][0], container)
+    ]
+    if shared[0] != shared[1]:
+        yield "collectors must get the same environment as the server"
+    if (
+        pod["automountServiceAccountToken"]
+        or not pod["securityContext"]["runAsNonRoot"]
+    ):
+        yield "collectors must run restricted, without a Kubernetes token"
+    service = next(d for d in docs if d["kind"] == "Service")
+    labels = collector["spec"]["template"]["metadata"]["labels"]
+    if all(labels.get(k) == v for k, v in service["spec"]["selector"].items()):
+        yield "the Service must not send portal traffic to collectors"
+    budget = any(d["kind"] == "PodDisruptionBudget" for d in found)
+    if budget != (collector["spec"]["replicas"] > 1):
+        yield "only several collectors need a disruption budget"
+
+
 def main():
     failures = []
     for name, flags in CONFIGURATIONS.items():
@@ -159,6 +207,7 @@ def main():
             failures.append(
                 f"{name}: the server token must be mounted only for operator publishing"
             )
+        failures += [f"{name}: {f}" for f in check_collectors(docs, server)]
         env = {e["name"]: e.get("value") for e in pod["containers"][0]["env"]}
         if (
             name == "ingress with TLS"

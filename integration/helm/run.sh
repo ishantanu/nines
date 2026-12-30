@@ -1,9 +1,9 @@
 #!/bin/sh
 # Installs the Helm chart on a disposable kind cluster, with locally built
 # images and a disposable PostgreSQL, then checks sign-in, a saved SLO that
-# survives a server restart and an upgrade, operator reconciliation, and what
-# uninstall keeps. Uses only the cluster it creates; KIND and HELM may name
-# the binaries.
+# survives a server restart and an upgrade, separate collectors that survive
+# losing one, operator reconciliation, and what uninstall keeps. Uses only the
+# cluster it creates; KIND and HELM may name the binaries.
 set -eu
 kind=${KIND:-kind}
 helm=${HELM:-helm}
@@ -22,6 +22,7 @@ cleanup() {
   if [ "$result" != 0 ]; then
     kubectl -n nines get pods,events -o wide > helm-acceptance-diagnostics.log 2>&1 || true
     kubectl -n nines logs deployment/nines --tail=80 >> helm-acceptance-diagnostics.log 2>&1 || true
+    kubectl -n nines logs --selector app.kubernetes.io/name=nines-collector --prefix --tail=80 >> helm-acceptance-diagnostics.log 2>&1 || true
     kubectl -n nines logs deployment/nines-operator --tail=80 >> helm-acceptance-diagnostics.log 2>&1 || true
   fi
   "$kind" delete cluster --name "$cluster" >/dev/null 2>&1 || true
@@ -106,6 +107,19 @@ kubectl -n nines rollout status deployment/nines --timeout=180s >/dev/null
 forward
 NINES_PASSWORD="$first" python3 "$root/integration/helm/check.py" --url "http://127.0.0.1:$port"
 
+echo 'Separate collectors keep measuring when one is lost'
+kubectl -n nines apply -f "$root/integration/helm/prometheus.yaml" >/dev/null
+kubectl -n nines rollout status deployment/metrics --timeout=180s >/dev/null
+cat >> "$values" <<EOF
+connections:
+  allowedHosts: [metrics:9090]
+collectors:
+  replicas: 2
+EOF
+install
+forward
+NINES_PASSWORD="$first" python3 "$root/integration/helm/collectors.py" --url "http://127.0.0.1:$port"
+
 echo 'Operator reconciles a ServiceLevelObjective'
 kubectl -n nines apply -f - >/dev/null <<'EOF'
 apiVersion: nines.dev/v1beta1
@@ -138,7 +152,7 @@ done
 echo 'Nines serves its own metrics for Prometheus'
 kubectl -n nines get podmonitor nines >/dev/null
 metrics_port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-for deployment in nines nines-operator; do
+for deployment in nines nines-collector nines-operator; do
   kubectl -n nines port-forward "deployment/$deployment" "$metrics_port:9464" >/dev/null 2>&1 &
   metrics_forward=$!
   scraped=false

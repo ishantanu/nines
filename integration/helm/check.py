@@ -41,6 +41,25 @@ class Client:
     def json(self, method, path, body=None, headers=None):
         return json.loads(self.call(method, path, body, headers))
 
+    def sign_in(self, password):
+        """Signs in as admin and returns the headers tenant requests need."""
+        login = self.json("GET", "/auth/session")
+        if not login.get("enabled") or not any(
+            p["id"] == "local" for p in login.get("providers", [])
+        ):
+            raise SystemExit("local sign-in is not configured")
+        self.call(
+            "POST",
+            "/auth/local/local/login",
+            json.dumps({"username": "admin", "password": password}).encode(),
+            {"Content-Type": "application/json", "X-CSRF-Token": login["csrfToken"]},
+        )
+        session = self.json("GET", "/auth/session")
+        actor = session.get("actor") or {}
+        if not session.get("authenticated") or not actor.get("platformAdmin"):
+            raise SystemExit("the administrator did not sign in")
+        return {"X-Nines-Tenant": "default", "X-CSRF-Token": session["csrfToken"]}
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -59,22 +78,7 @@ def main():
     for asset in assets:
         c.call("GET", asset)
 
-    login = c.json("GET", "/auth/session")
-    if not login.get("enabled") or not any(
-        p["id"] == "local" for p in login.get("providers", [])
-    ):
-        raise SystemExit("local sign-in is not configured")
-    c.call(
-        "POST",
-        "/auth/local/local/login",
-        json.dumps({"username": "admin", "password": password}).encode(),
-        {"Content-Type": "application/json", "X-CSRF-Token": login["csrfToken"]},
-    )
-    session = c.json("GET", "/auth/session")
-    actor = session.get("actor") or {}
-    if not session.get("authenticated") or not actor.get("platformAdmin"):
-        raise SystemExit("the administrator did not sign in")
-    scope = {"X-Nines-Tenant": "default", "X-CSRF-Token": session["csrfToken"]}
+    scope = c.sign_in(password)
 
     if args.apply:
         c.call(

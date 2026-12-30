@@ -23,6 +23,15 @@ app.kubernetes.io/name: nines
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
+{{- define "nines.collectorName" -}}
+{{- printf "%s-collector" (include "nines.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "nines.collectorSelector" -}}
+app.kubernetes.io/name: nines-collector
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
+
 {{- define "nines.operatorSelector" -}}
 app.kubernetes.io/name: nines-operator
 app.kubernetes.io/instance: {{ .Release.Name }}
@@ -118,4 +127,47 @@ runAsGroup: 65532
 fsGroup: 65532
 seccompProfile:
   type: RuntimeDefault
+{{- end -}}
+
+{{/* Settings the server and its collectors must share: databases, tenants,
+     identity and saved connections. */}}
+{{- define "nines.serverEnv" -}}
+- name: DATABASE_URL
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.database.existingSecret }}
+      key: {{ .Values.database.key }}
+- name: NINES_PUBLIC_URL
+  value: {{ include "nines.publicURL" . | quote }}
+- name: NINES_BOOTSTRAP_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "nines.credentialsSecret" . }}
+      key: NINES_BOOTSTRAP_PASSWORD
+      # Only local accounts with a bootstrap user need it.
+      optional: {{ ne .Values.credentials.existingSecret "" }}
+{{- with .Values.features }}
+- name: NINES_FEATURES
+  value: {{ . | quote }}
+{{- end }}
+{{- if .Values.auth.config }}
+- name: AUTH_CONFIG_FILE
+  value: /etc/nines/auth.yaml
+{{- end }}
+{{- if .Values.tenants.config }}
+- name: TENANTS_FILE
+  value: /etc/nines/tenants.yaml
+{{- end }}
+{{- with .Values.connections.allowedHosts }}
+- name: NINES_SOURCE_HOSTS
+  value: {{ join "," . | quote }}
+- name: NINES_SOURCE_ENCRYPTION_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "nines.credentialsSecret" $ }}
+      key: NINES_SOURCE_ENCRYPTION_KEY
+{{- end }}
+{{- with .Values.extraEnv }}
+{{- toYaml . | nindent 0 }}
+{{- end }}
 {{- end -}}

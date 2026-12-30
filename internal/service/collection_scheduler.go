@@ -55,6 +55,16 @@ func (w *CollectionScheduler) Remove(s *Service) {
 	w.Services = slices.DeleteFunc(slices.Clone(w.Services), func(x *Service) bool { return x == s })
 }
 
+// Ping reports whether the scheduler can reach every tenant's storage.
+func (w *CollectionScheduler) Ping(ctx context.Context) error {
+	for _, s := range w.services() {
+		if err := s.Store.Ping(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (w *CollectionScheduler) services() []*Service {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -98,7 +108,10 @@ func (w *CollectionScheduler) CollectOne(ctx context.Context, s *Service) (bool,
 	run, cancel := context.WithTimeout(store.WithCollectionLease(observed, *job), 45*time.Second)
 	record, err := s.Store.Read(run, job.ID)
 	if err == nil && !record.SLO.Retired() {
-		if s.AutomaticCollection(record.SLO) {
+		if s.RefreshSources != nil {
+			err = s.RefreshSources(run)
+		}
+		if err == nil && s.AutomaticCollection(record.SLO) {
 			var from, to time.Time
 			from, to, err = s.scheduledCollectionRange(run, record.SLO)
 			if err == nil {

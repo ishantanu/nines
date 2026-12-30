@@ -7,6 +7,8 @@
 
 ## Run separate collectors
 
+With the Helm chart, set `collectors.replicas: 2`; see [keep measuring when a Pod fails](kubernetes.md#keep-measuring-when-a-pod-fails). Otherwise, start the processes yourself.
+
 Use the same reviewed binary, PostgreSQL database, tenant configuration and source configuration for every process. Load secrets through your deployment's secret manager; the binary does not automatically source a checkout's `.env`.
 
 ```sh
@@ -21,9 +23,10 @@ nines-server -process-role=collector -collection-workers=4
 ```
 
 - Supply `DATABASE_URL` and, when applicable, `TENANTS_FILE`, `AUTH_CONFIG_FILE` and the credential environment variables referenced by those files to each process.
-- Saved telemetry connections also require the same encryption key, provider allowlists and server-owned routing configuration. A collector cannot choose another tenant's database or Mimir organization.
+- Saved telemetry connections also require the same encryption key, provider allowlists and server-owned routing configuration. A collector loads them before each job, so connections added, changed or deleted in the portal need no restart. It stops using one it cannot open and logs which. A collector cannot choose another tenant's database or Mimir organization.
 - Collector-only startup skips model discovery, replay, workflow repositories, rule deployment and HTTP identity discovery. It does not accept `-demo` or `-memory`.
-- For Kubernetes, run one control-plane Deployment with the first argument and a separate collector Deployment with the second. Use the same image, configuration and secret references. Start with two collector replicas; configure restart policies and resource limits. Collectors have no HTTP readiness endpoint, so do not copy the portal's HTTP probes onto them.
+- For Kubernetes without the chart, run one control-plane Deployment with the first argument and a separate collector Deployment with the second. Use the same image, configuration and secret references. Start with two collector replicas and set resource limits.
+- `-health-addr=0.0.0.0:8080` makes a collector answer `/livez`, for liveness, and `/healthz`, for readiness, which also checks its databases. It serves nothing else and is off by default.
 - For systemd, use separate units with these arguments and the same protected environment file. See [Linux service](linux-service.md) and [Kubernetes deployment](kubernetes.md) for the surrounding deployment setup.
 
 ## Scheduling and failure behavior

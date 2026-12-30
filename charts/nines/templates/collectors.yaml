@@ -1,0 +1,128 @@
+{{- if .Values.collectors.replicas }}
+# Collects and evaluates SLOs apart from the server. Replicas share the work
+# through leases in PostgreSQL, so when one stops another takes over its SLOs.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "nines.collectorName" . }}
+  labels:
+    {{- include "nines.labels" . | nindent 4 }}
+    app.kubernetes.io/name: nines-collector
+spec:
+  replicas: {{ .Values.collectors.replicas }}
+  # Replace one at a time, once the new one can reach its databases.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "nines.collectorSelector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "nines.collectorSelector" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "nines.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "nines.restrictedPod" . | nindent 8 }}
+      # Prefer different nodes, without refusing to run on a small cluster.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "nines.collectorSelector" . | nindent 14 }}
+      containers:
+        - name: collector
+          image: {{ include "nines.image" (list .Values.image .) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ['-process-role=collector', '-collection-workers={{ .Values.collectors.workers }}', '-health-addr=0.0.0.0:8080']
+          env:
+            {{- include "nines.telemetryEnv" (list "nines-collector" .) | nindent 12 }}
+            {{- include "nines.serverEnv" . | nindent 12 }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: health
+              containerPort: 8080
+            {{- include "nines.metricsPort" . | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: health
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: health
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.collectors.resources | nindent 12 }}
+          securityContext:
+            {{- include "nines.restrictedContainer" . | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nines
+              readOnly: true
+            - name: temporary
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "nines.fullname" . }}
+        - name: temporary
+          emptyDir:
+            sizeLimit: 256Mi
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- if gt (int .Values.collectors.replicas) 1 }}
+---
+# Node drains stop one collector at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "nines.collectorName" . }}
+  labels:
+    {{- include "nines.labels" . | nindent 4 }}
+    app.kubernetes.io/name: nines-collector
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "nines.collectorSelector" . | nindent 6 }}
+{{- end }}
+{{- end }}

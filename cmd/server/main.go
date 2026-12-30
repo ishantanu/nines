@@ -54,6 +54,7 @@ func run(log *slog.Logger) error {
 	authFile := flag.String("auth-file", os.Getenv("AUTH_CONFIG_FILE"), "server-owned OIDC/LDAP identity configuration")
 	extensionLock := flag.String("extension-lock", "", "Administrator-owned lockfile shared across tenants; local files only")
 	processRole := flag.String("process-role", "all", "all, control-plane (no scheduled collection), or collector (collection/evaluation only; no HTTP)")
+	healthAddr := flag.String("health-addr", "", "with -process-role=collector, serve /livez and /healthz on this address (off by default)")
 	collectionWorkers := flag.Int("collection-workers", 4, "maximum concurrent scheduled collection jobs per process (1-32)")
 	featureList := flag.String("features", os.Getenv(features.Env), "experimental features to turn on: comma-separated gated feature IDs, all or none (default from NINES_FEATURES; the demo turns all on)")
 	flag.Parse()
@@ -68,6 +69,10 @@ func run(log *slog.Logger) error {
 	}
 	if *processRole == "collector" && (*demo || *memory) {
 		return fmt.Errorf("collector role requires persistent tenant stores")
+	}
+
+	if *healthAddr != "" && *processRole != "collector" {
+		return fmt.Errorf("-health-addr is for the collector role; other roles serve health on -addr")
 	}
 
 	host, _, err := net.SplitHostPort(*addr)
@@ -107,6 +112,14 @@ func run(log *slog.Logger) error {
 		go func() { result <- server.Serve(listener) }()
 		defer func() { _ = server.Close() }()
 		log.Info("starting: opening databases and applying schema migrations", "address", listener.Addr().String())
+	} else if *healthAddr != "" {
+		health, err := net.Listen("tcp", *healthAddr)
+		if err != nil {
+			return err
+		}
+		probes := &http.Server{Handler: &starting, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8 << 10}
+		go func() { _ = probes.Serve(health) }()
+		defer func() { _ = probes.Close() }()
 	}
 	runtimes, err := initTenantsWithOptions(ctx, *tenantsFile, *demo, *memory, token, *authFile != "", *processRole == "collector", authConfig.PublicURL)
 	if err != nil {
@@ -198,6 +211,7 @@ func run(log *slog.Logger) error {
 			}
 			go reconciler.Run(ctx)
 		}
+		starting.Ready(collectorHealth(scheduler.Ping))
 		log.Info("collection worker started", "tenants", len(services), "workers", *collectionWorkers)
 		scheduler.Run(ctx, log)
 		return nil
