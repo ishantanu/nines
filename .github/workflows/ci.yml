@@ -150,7 +150,7 @@ jobs:
     # installs packages from Ubuntu's mirrors. Keep the tag at the
     # @playwright/test version in web/package.json.
     container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --ipc=host --init
     # A disposable database on the job's own network: nothing is published,
     # and no password exists to leak.

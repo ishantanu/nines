@@ -34,6 +34,16 @@ export default defineConfig(({ mode, command }) => {
       tailwindcss(),
       siteBrand(),
       {
+        // The minifier writes "\0" in a string as a raw NUL byte, which makes
+        // the committed bundle a binary file. Keep it as an escape.
+        name: "escape-nul-bytes",
+        generateBundle(_, bundle) {
+          for (const output of Object.values(bundle))
+            if (output.type === "chunk")
+              output.code = output.code.replaceAll("\0", "\\x00");
+        },
+      },
+      {
         name: "browser-telemetry-policy",
         async generateBundle() {
           const sdk = await bundleRecorder({
