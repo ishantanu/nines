@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -178,4 +179,34 @@ func TestCollectionSchedulerAddsAndRemovesTenantsWhileRunning(t *testing.T) {
 	}
 	cancel()
 	<-stopped
+}
+
+// A collector loads saved connections before each job, so it never collects
+// from one that was replaced or deleted, and reports a failure to load them.
+func TestScheduledJobsRefreshConnectionsFirst(t *testing.T) {
+	source := &fairnessSource{}
+	s := scheduledTenant(t, "tenant", 1, nil)
+	scheduler, err := NewCollectionScheduler([]*Service{s}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.RefreshSources = func(context.Context) error {
+		s.Collector = source
+		return nil
+	}
+	if worked, err := scheduler.CollectOne(context.Background(), s); err != nil || !worked {
+		t.Fatal(worked, err)
+	}
+	if source.calls.Load() != 1 {
+		t.Fatal("the job did not use the connection saved before it ran")
+	}
+
+	broken := scheduledTenant(t, "broken", 1, source)
+	broken.RefreshSources = func(context.Context) error { return errors.New("database unreachable") }
+	if _, err := scheduler.CollectOne(context.Background(), broken); err == nil {
+		t.Fatal("a failure to load connections was not reported")
+	}
+	if source.calls.Load() != 1 {
+		t.Fatal("collected with connections that may be out of date")
+	}
 }

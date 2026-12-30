@@ -26,6 +26,12 @@ Then add people under Access control, and service accounts for automation.
 Back up the Secret {{ include "nines.credentialsSecret" . }} with your database: it holds the key
 that encrypts telemetry connection credentials. Uninstalling keeps it.
 {{- end }}
+{{- if .Values.collectors.replicas }}
+
+{{ .Values.collectors.replicas }} collector(s) measure SLOs apart from the server:
+
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "nines.collectorName" . }}
+{{- end }}
 {{- if .Values.operator.enabled }}
 
 The operator reconciles ServiceLevelObjectives in {{ .Release.Namespace }} for tenant {{ .Values.operator.tenant }}:

@@ -13,7 +13,7 @@ OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production
 
 - Without an endpoint, logs are written to stdout as JSON and nothing is exported. `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER` and `OTEL_LOGS_EXPORTER` accept `otlp` or `none` per signal.
 - With the [Helm chart](kubernetes.md#install-with-helm), set `telemetry.otlpEndpoint` and optional `telemetry.resourceAttributes`. Both the server and the operator then export, and every signal carries `k8s.namespace.name` and `k8s.pod.name`.
-- Service names are `nines-server` and `nines-operator`; override with `OTEL_SERVICE_NAME`.
+- Service names are `nines-server`, `nines-operator` and, for the Helm chart's separate collectors, `nines-collector`; override with `OTEL_SERVICE_NAME`.
 - Exported data never contains credentials, query tokens, request bodies, SLO queries or provider secrets. Errors are reported as a class, such as `network` or `timeout`, not their text.
 
 ## Scrape with Prometheus

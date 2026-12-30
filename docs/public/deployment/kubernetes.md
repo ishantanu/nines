@@ -1,8 +1,8 @@
 # Kubernetes deployment reference
 
-Nines runs on Kubernetes as one server replica with an external PostgreSQL database, plus an optional [operator](operator.md). Install it with the Helm chart, or apply the plain manifests yourself.
+Nines runs on Kubernetes as one server replica with an external PostgreSQL database, plus optional [collectors](#keep-measuring-when-a-pod-fails) and an optional [operator](operator.md). Install it with the Helm chart, or apply the plain manifests yourself.
 
-- CI installs the chart on a disposable kind cluster, signs in, saves an SLO, and checks that it survives an upgrade and a restart and that the operator deploys an SLO's rules.
+- CI installs the chart on a disposable kind cluster, signs in, saves an SLO, and checks that it survives an upgrade and a restart, that measurement continues when a collector is killed, and that the operator deploys an SLO's rules.
 - This does not establish production storage, ingress, HA or operator conformance across every Kubernetes/provider version.
 
 ## Install with Helm
@@ -33,7 +33,7 @@ kubectl -n nines get secret nines-credentials -o jsonpath='{.data.NINES_BOOTSTRA
 - Local accounts, with `admin` as owner of tenant `default` and platform administrator. Add people under **Access control**, and service accounts for automation.
 - A generated administrator password and connection encryption key, in the Secret `nines-credentials`. The chart keeps it across upgrades and when you uninstall, so a reinstall against the same database still works. Back it up with the database.
 - A restricted Pod: non-root, read-only root filesystem, no privilege escalation, all capabilities dropped and no Kubernetes API token.
-- One replica, replaced on upgrade (`Recreate`). Nines collects and evaluates on a schedule; a second copy would collect and alert twice, so the chart does not offer replicas or autoscaling. Upgrades have a short downtime.
+- One server replica, replaced on upgrade (`Recreate`), so the portal and API have a short downtime. Rule deployment, notifications and workflows are not coordinated between copies, so the chart does not offer server replicas or autoscaling. Measurement can continue meanwhile in [separate collectors](#keep-measuring-when-a-pod-fails).
 - A configuration change restarts the server, which reads its configuration at startup.
 
 ### Common settings
@@ -51,7 +51,8 @@ ingress:
   host: nines.example.com
   tlsSecretName: nines-tls
 
-# Hosts that people may connect as telemetry sources in the portal.
+# Hosts that people may connect as telemetry sources in the portal. A host
+# alone allows any port; host:port allows only that one.
 connections:
   allowedHosts: [prometheus-operated.monitoring.svc:9090]
 
@@ -74,6 +75,22 @@ extraEnvFrom:
 - An ingress makes the public URL `https://HOST` even without `tlsSecretName`, for TLS ended by a load balancer or cert-manager in front of it, so session cookies stay Secure and sign-in redirects use https. Set `ingress.plainHTTP: true` only for a local cluster with no TLS anywhere.
 - To supply your own administrator password and encryption key instead of generated ones, set `credentials.existingSecret` to a Secret with `NINES_BOOTSTRAP_PASSWORD` and `NINES_SOURCE_ENCRYPTION_KEY`.
 
+### Keep measuring when a Pod fails
+
+By default the server Pod also collects telemetry and evaluates SLOs, so both stop while it restarts. Run them in separate Pods instead:
+
+```yaml
+collectors:
+  replicas: 2
+```
+
+- Collectors share the SLOs through leases in PostgreSQL. When one stops, another takes over its SLOs, within about a minute if it was killed part way through a job.
+- They are spread across nodes where possible, replaced one at a time on upgrade, and a disruption budget keeps node drains from stopping more than one at once.
+- They use the server's settings, and pick up telemetry connections and tenants added in the portal without a restart.
+- `collectors.workers` is how many collections each one runs at once, 4 by default. Each collector opens up to four database connections per tenant.
+- **The server stays a single Pod.** While it is down, the portal, API, rule deployment and notifications wait; alerts evaluated meanwhile are sent when it returns. Alerts that Prometheus or Mimir evaluates from deployed rules do not depend on Nines.
+- Scale them on collection lag; see [collector scheduling](collectors.md) for the metrics and measured limits.
+
 ### Argo CD and other GitOps tools
 
 The chart generates its credentials only when it can read the cluster, as `helm install` and `helm upgrade` can. Argo CD, Flux's `helm template` mode and similar renderers cannot: each sync would generate a new connection encryption key, and stored connection credentials could no longer be decrypted. For these tools:
@@ -84,6 +101,7 @@ The chart generates its credentials only when it can read the cluster, as `helm 
 ### Burn alerts through Prometheus Operator
 
 [`examples/prometheus-operator.yaml`](https://github.com/ishantanu/nines/blob/main/charts/nines/examples/prometheus-operator.yaml) is a complete values file for a cluster with Prometheus Operator: the operator runs in the release namespace, the portal publishes reviewed SLOs to it, and each SLO's recording and burn-rate alert rules are deployed as `PrometheusRule` resources your Prometheus loads. Set the Prometheus URL, the label your Prometheus selects rules by, and the namespace, then install with `--values prometheus-operator.yaml`. Define an SLO in the portal and its alerts follow. The preset also has the same Prometheus scrape Nines' own metrics through a `PodMonitor`.
+
 - Pin an image by digest with `image.digest`. Released charts already do.
 - Export Nines' own traces, metrics and logs with `telemetry.otlpEndpoint`, such as `http://otel-collector.observability.svc:4318`, and optional `telemetry.resourceAttributes`. To scrape metrics with Prometheus instead, set `telemetry.prometheus.enabled` and, with Prometheus Operator, `telemetry.prometheus.podMonitor`. See [monitor Nines itself](monitoring.md).
 

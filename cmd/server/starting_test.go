@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -35,5 +37,30 @@ func TestStartingHandlerAnswersLivenessUntilReady(t *testing.T) {
 		if w.Code != http.StatusTeapot {
 			t.Fatalf("GET %s after Ready = %d, want the workspace handler", path, w.Code)
 		}
+	}
+}
+
+func TestCollectorHealthChecksStorageOnly(t *testing.T) {
+	var down error
+	h := collectorHealth(func(context.Context) error { return down })
+	status := func(path string) int {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		return w.Code
+	}
+	if status("/livez") != 200 || status("/healthz") != 200 {
+		t.Fatal("a working collector must be live and ready")
+	}
+	down = errors.New("database password=secret unreachable")
+	if status("/livez") != 200 || status("/healthz") != 503 {
+		t.Fatal("a database outage must make a collector unready, not restart it")
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/healthz", nil))
+	if strings.Contains(w.Body.String(), "secret") {
+		t.Fatal("health exposed an internal error")
+	}
+	if status("/api/slos") != 404 || status("/metrics") != 404 {
+		t.Fatal("a collector must serve health only")
 	}
 }

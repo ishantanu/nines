@@ -5,8 +5,8 @@
 #     --namespace nines --create-namespace \
 #     --set database.existingSecret=nines-database
 #
-# The server runs one replica: it collects and evaluates on a schedule, and two
-# copies would collect twice. Upgrades replace the Pod (brief downtime).
+# The server runs one replica, and upgrades replace the Pod (brief downtime).
+# Set collectors.replicas to 2 to keep measuring SLOs when a Pod or node fails.
 
 image:
   repository: ghcr.io/ishantanu/nines
@@ -77,8 +77,9 @@ auth:
 tenants:
   config: ''
 
-# Telemetry connections managed in the portal. Only these hosts (host or
-# host:port) may be connected; empty turns managed connections off.
+# Telemetry connections managed in the portal. Only these hosts may be
+# connected: host allows any port, host:port only that one. Empty turns
+# managed connections off.
 connections:
   allowedHosts: []
 
@@ -141,6 +142,23 @@ podLabels: {}
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+# Collect and evaluate SLOs in separate Pods, so measurement continues when one
+# fails or the server restarts. 0 collects in the server Pod; use 2 or more to
+# survive a failure. Each collector opens up to 4 database connections per
+# tenant. The portal, API, rule deployment and notifications stay in the one
+# server Pod.
+collectors:
+  replicas: 0
+  # Collections each collector runs at once, 1 to 32.
+  workers: 4
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: '1'
+      memory: 512Mi
 
 # The Kubernetes operator: reconciles ServiceLevelObjective resources in this
 # namespace into PrometheusRule or Mimir rule groups. One operator per

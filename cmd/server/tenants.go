@@ -22,6 +22,7 @@ import (
 	"github.com/ishantanu/nines/internal/investigation"
 	"github.com/ishantanu/nines/internal/kubediscovery"
 	"github.com/ishantanu/nines/internal/model"
+	"github.com/ishantanu/nines/internal/observability"
 	"github.com/ishantanu/nines/internal/operator"
 	"github.com/ishantanu/nines/internal/providers"
 	"github.com/ishantanu/nines/internal/replay"
@@ -341,6 +342,14 @@ func buildTenant(ctx context.Context, t tenancy.Resolved, o tenantOptions) (tena
 			return tenantRuntime{}, err
 		}
 		svc.DynamicSource = managed.Source
+		if o.collectorOnly {
+			// The control plane saves connections; pick up its changes.
+			svc.RefreshSources = func(ctx context.Context) error {
+				return managed.Refresh(ctx, func(name string, err error) {
+					slog.Error("saved connection cannot be used by this collector; give it the same allowed hosts and encryption key as the server", "tenant", t.Config.ID, "connection", name, "error.class", observability.ErrorClass(err))
+				})
+			}
+		}
 	}
 	stored, err := st.List(ctx)
 	if err != nil {

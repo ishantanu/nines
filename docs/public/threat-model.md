@@ -76,7 +76,7 @@ What remains:
 
 What remains:
 
-- The host list has no ports or schemes, and is shared by every tenant. An owner can reach any port on a listed host, so list only telemetry backends, not hosts that also run something sensitive.
+- The host list is shared by every tenant and does not fix the scheme. A host listed without a port allows every port on it, so add the port, such as `prometheus.internal:9090`, and list only telemetry backends.
 - Nines trusts DNS for listed hosts. Restrict outbound traffic with a firewall or Kubernetes network policy if an attacker might control those names.
 - Model providers, native publishing, Git delivery and telemetry export send tenant content to services you configure. They are off until you do.
 
@@ -103,7 +103,7 @@ What remains:
 
 - Put HTTPS and a per-client rate limit in front of Nines.
 - Use single sign-on, and keep one local owner for recovery.
-- List only telemetry backends in `NINES_SOURCE_HOSTS`.
+- List only telemetry backends in `NINES_SOURCE_HOSTS`, with their ports.
 - Store `NINES_SOURCE_ENCRYPTION_KEY` in a secret manager, apart from database backups.
 - Give each provider credential the least access that works.
 - Allow outbound traffic only to the services you use.
