@@ -1,0 +1,1 @@
+import{gi as e,yo as t}from"./main-CHn5MKcJ.js";var n=t();function r({content:t,children:r}){return n.jsx(e,{content:t,placement:`above`,focusTrigger:`always`,children:r})}export{r as default};
