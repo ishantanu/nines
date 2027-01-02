@@ -5128,6 +5128,19 @@
    "alertEventsBounded": true
   }
  },
+ "GET /api/slos/checkout-success/evidence-links": {
+  "status": 200,
+  "body": {
+   "apiVersion": "nines.dev/v1alpha1",
+   "tenant": "default",
+   "sloId": "checkout-success",
+   "revision": 1,
+   "connection": "primary",
+   "from": "2026-12-30T17:32:07Z",
+   "to": "2026-12-30T18:32:07Z",
+   "links": []
+  }
+ },
  "GET /api/slos/checkout-success/history?rangeSeconds=10800&policy=fast-burn": {
   "status": 200,
   "body": {
@@ -67538,6 +67551,32 @@
     }
    }
   ]
+ },
+ "an editor evaluates an SLO at a past time and imports interval counts :: GET /api/slos/checkout-success/evidence-links #1": {
+  "status": 200,
+  "body": {
+   "apiVersion": "nines.dev/v1alpha1",
+   "tenant": "default",
+   "sloId": "checkout-success",
+   "revision": 1,
+   "connection": "primary",
+   "from": "2026-12-30T17:32:07Z",
+   "to": "2026-12-30T18:32:07Z",
+   "links": []
+  }
+ },
+ "an editor evaluates an SLO at a past time and imports interval counts :: GET /api/slos/checkout-success/evidence-links #2": {
+  "status": 200,
+  "body": {
+   "apiVersion": "nines.dev/v1alpha1",
+   "tenant": "default",
+   "sloId": "checkout-success",
+   "revision": 1,
+   "connection": "primary",
+   "from": "2026-12-30T17:32:07Z",
+   "to": "2026-12-30T18:32:07Z",
+   "links": []
+  }
  },
  "an editor evaluates an SLO at a past time and imports interval counts :: GET /api/slos/checkout-success/history?rangeSeconds=21600&policy=fast-burn #1": {
   "status": 200,

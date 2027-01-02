@@ -339,3 +339,28 @@ test("a server without experimental providers offers only Prometheus and Mimir",
     providers = allProviders;
   }
 });
+test("links to logs, traces and dashboards are saved with the connection", async () => {
+  await open({
+    id: "trial",
+    kind: "prometheus",
+    endpoint: "https://prometheus.example.test",
+    version: 3,
+    links: [{ name: "Logs", url: "https://logs.example.test/${service}" }],
+  });
+  const click = (text: string) =>
+    act(async () =>
+      [...document.querySelectorAll<HTMLButtonElement>("button")]
+        .find((b) => (b.getAttribute("aria-label") ?? b.textContent) === text)!
+        .click(),
+    );
+  expect(
+    document.querySelector<HTMLInputElement>("#evidence-link-url-0")!.value,
+  ).toBe("https://logs.example.test/${service}");
+  await click("Add link");
+  expect(document.querySelector("#evidence-link-name-1")).not.toBeNull();
+  await click("Remove link 2");
+  await click("Save telemetry connection");
+  expect(JSON.parse(String(requests.at(-1)!.init!.body)).links).toEqual([
+    { name: "Logs", url: "https://logs.example.test/${service}" },
+  ]);
+});

@@ -55,6 +55,7 @@ nines plan -f examples/request-success.slo.yaml --context production --agent
   - Set `cohorts: true` only for an explicit bounded provider read. `slo_budget_decision` reads the current configured response and its evidence; it changes no policy or deployment.
   - Both tools are tenant-bound and accept `expectedRevision`. `slo_context` includes the same quality and budget decision.
   - Neither an observed percentage nor a frozen proposal-time decision is current release permission.
+- Use `slo_evidence_links` for links to an SLO's logs, traces and dashboards over a time range, such as a budget burn. Nines does not read what they open.
 - The read-only `verify_intent_changes` tool also returns the last saved post-change observation, including rule activation/output, quality, measured SLI and review/rollback guidance. It makes no provider call. Approval, corrective-work exceptions and rollback remain human-controlled. See [agent change safety](intent-governance.md#action-time-safety-checks).
 
 ## Resume an intent workflow

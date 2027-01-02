@@ -105,7 +105,7 @@ func TestAgentContextEvaluationFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"search_resources", "slo_context", "journey_context", "slo_quality", "slo_budget_decision"} {
+	for _, name := range []string{"search_resources", "slo_context", "journey_context", "slo_quality", "slo_budget_decision", "slo_evidence_links"} {
 		found := false
 		for _, tool := range tools.Tools {
 			if tool.Name == name {

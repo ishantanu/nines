@@ -1545,6 +1545,49 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /api/slos/{id}/evidence-links:
+    get:
+      operationId: getEvidenceLinks
+      summary: Read links to an SLO's logs, traces and dashboards
+      description: Fills the link templates of the SLO's telemetry connection for a time range. Nines does not read what the links open. A link without a URL names the placeholders the SLO has no usable value for.
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/ID'
+        - name: from
+          in: query
+          required: false
+          description: Start of the range. Defaults to one hour before to.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: End of the range. Defaults to now.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceLinks'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /api/slos/{id}/budget:
     get:
       operationId: getBudgetDecision
@@ -5830,6 +5873,10 @@ components:
           type: integer
         kind:
           type: string
+        links:
+          items:
+            $ref: '#/components/schemas/EvidenceLinkTemplate'
+          type: array
         mimirOrgID:
           type: string
         name:
@@ -5936,6 +5983,10 @@ components:
           type: string
         kind:
           type: string
+        links:
+          items:
+            $ref: '#/components/schemas/EvidenceLinkTemplate'
+          type: array
         mimirOrgID:
           type: string
         options:
@@ -6536,6 +6587,66 @@ components:
         - owner
         - reviewBelow
         - runbookURL
+      type: object
+    EvidenceLink:
+      additionalProperties: false
+      properties:
+        missing:
+          items:
+            type: string
+          type: array
+        name:
+          type: string
+        url:
+          type: string
+      required:
+        - name
+      type: object
+    EvidenceLinkTemplate:
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+      required:
+        - name
+        - url
+      type: object
+    EvidenceLinks:
+      additionalProperties: false
+      properties:
+        apiVersion:
+          type: string
+        connection:
+          type: string
+        from:
+          format: date-time
+          type: string
+        links:
+          items:
+            $ref: '#/components/schemas/EvidenceLink'
+          type:
+            - array
+            - 'null'
+        revision:
+          type: integer
+        sloId:
+          type: string
+        tenant:
+          type: string
+        to:
+          format: date-time
+          type: string
+      required:
+        - apiVersion
+        - connection
+        - from
+        - links
+        - revision
+        - sloId
+        - tenant
+        - to
       type: object
     EvidenceReference:
       additionalProperties: false

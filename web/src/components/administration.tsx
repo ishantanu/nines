@@ -41,6 +41,7 @@ interface Connections {
     kind: string;
     endpoint: string;
     mimirOrgID: string;
+    links?: { name: string; url: string }[];
     authentication: string;
     options?: Record<string, string>;
     collectionMode?: string;
@@ -397,6 +398,14 @@ export function Connections({ scope }: { scope: RequestScope }) {
                       value:
                         c.collectionMode === "manual" ? "Manual" : "Automatic",
                     },
+                    ...(c.links?.length
+                      ? [
+                          {
+                            label: "Logs, traces and dashboards",
+                            value: c.links.map((l) => l.name).join(", "),
+                          },
+                        ]
+                      : []),
                     ...(c.mimirOrgID
                       ? [{ label: "Mimir tenant", value: c.mimirOrgID }]
                       : []),
@@ -453,7 +462,7 @@ export function Connections({ scope }: { scope: RequestScope }) {
             returned to the browser. Server-configured connections remain
             read-only.
           </p>
-          <pre className="code-block">{`# Inside a tenant in your server configuration:\nconnections:\n  - name: production\n    kind: mimir\n    url: https://mimir.example.com/prometheus\n    mimirOrgID: production\n    bearerTokenEnv: MIMIR_READ_TOKEN\n    rules:\n      namespace: nines\n      rulerURL: https://mimir-ruler.example.com/prometheus\n      bearerTokenEnv: MIMIR_RULES_TOKEN\n\n# In the SLO YAML: spec.source: production\n# Prometheus: kind: prometheus; rules.directory: /etc/prometheus/rules\n# Apply server configuration and restart to change routing.`}</pre>
+          <pre className="code-block">{`# Inside a tenant in your server configuration:\nconnections:\n  - name: production\n    kind: mimir\n    url: https://mimir.example.com/prometheus\n    mimirOrgID: production\n    bearerTokenEnv: MIMIR_READ_TOKEN\n    rules:\n      namespace: nines\n      rulerURL: https://mimir-ruler.example.com/prometheus\n      bearerTokenEnv: MIMIR_RULES_TOKEN\n\n# In the SLO YAML: spec.connection: production\n# Prometheus: kind: prometheus; rules.directory: /etc/prometheus/rules\n# Apply server configuration and restart to change routing.`}</pre>
           <p className="text-xs text-muted-foreground">
             This example is for server-managed connections. Use Add telemetry
             connection above to save a managed connection.

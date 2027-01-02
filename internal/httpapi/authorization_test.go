@@ -103,6 +103,7 @@ var routeAccess = []struct {
 		"GET /api/slos/{id}/budget",
 		"GET /api/slos/{id}/context",
 		"GET /api/slos/{id}/customers",
+		"GET /api/slos/{id}/evidence-links",
 		"GET /api/slos/{id}/gitops/drift",
 		"GET /api/slos/{id}/gitops/proposals",
 		"GET /api/slos/{id}/history",

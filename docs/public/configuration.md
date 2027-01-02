@@ -99,11 +99,41 @@ See the [deployment guides](deployment.md) for container, Linux, Kubernetes, ide
 - YAML-configured sources remain read-only through HTTP.
   - Managed identity edits/deletions are refused while referenced by SLOs or measurement bindings.
   - Credential rotation is allowed without changing dataset identity.
-  - Run one collecting server; this registry does not implement cross-replica configuration invalidation.
+  - Run one server. [Separate collectors](deployment/collectors.md) load saved connections before each job, so they follow changes without a restart.
   - Keep the host/org policy and encryption key available across restarts; changing them can prevent persisted connections from loading.
 - Changing or deleting a connection does not retire previously deployed external rule groups.
   - Before moving an SLO to another connection, retire its old rules using the configured backend and verify they are no longer evaluating.
   - Connection deletion is blocked while an SLO or measurement binding still references it.
+
+## Links to logs, traces and dashboards
+
+Each telemetry connection can carry up to six links to your own tools, such as a Grafana dashboard or a log search. They show on every SLO that uses the connection, filled in for the last hour, and on its [budget burns](budget-burns.md#links-and-action-items), filled in for the burn. Nines builds the links; it never reads, proxies or stores what they open.
+
+Owners set them under **Telemetry connections → Edit telemetry connection → Logs, traces and dashboards**. For a connection in the tenant file, use `links`:
+
+```yaml
+source:
+  kind: prometheus
+  url: http://prometheus:9090
+  links:
+    - name: Dashboard
+      url: https://grafana.example.com/d/api?var-service=${service}&from=${from}&to=${to}
+    - name: Logs
+      url: https://logs.example.com/search?team=${label.team}&start=${from.iso}&end=${to.iso}
+```
+
+| Placeholder | Value |
+| --- | --- |
+| `${service}`, `${project}`, `${slo}`, `${tenant}` | The SLO's service, project and ID, and the tenant ID |
+| `${label.NAME}` | The SLO's label `NAME` |
+| `${from}`, `${to}` | The time range in Unix milliseconds, as Grafana uses |
+| `${from.seconds}`, `${to.seconds}` | The time range in Unix seconds |
+| `${from.iso}`, `${to.iso}` | The time range as `2026-01-02T03:04:05Z` |
+
+- URLs must use HTTPS, and placeholders may only come after the host name, so an SLO cannot change where a link goes.
+- Do not put a credential in a URL: everyone who can read the SLO sees it. Nines refuses user names, passwords and common credential parameters such as `api_key` and `token`.
+- Values are percent-encoded. When an SLO has no value for a placeholder, or its value contains quotes, backslashes or braces, the link is left out and the page says what it needs.
+- Read them with `nines links ID` (add `--from` and `--to` for another range), `GET /api/slos/{id}/evidence-links`, the Go client's `EvidenceLinks`, or the `slo_evidence_links` MCP tool.
 
 ## Automatic rule delivery
 
