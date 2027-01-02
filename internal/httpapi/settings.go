@@ -85,7 +85,7 @@ func (a *Server) connections(w http.ResponseWriter, r *http.Request) {
 			auth = a.Workspace.SourceAuth
 		}
 		descriptor, _ := providers.Default.Describe(connection.Kind)
-		items = append(items, datasources.ConnectionView{Capabilities: descriptor.Capabilities, QueryLanguages: descriptor.QueryLanguages, ID: connection.Name, Kind: connection.Kind, Endpoint: connection.URL, MimirOrgID: connection.MimirOrgID, Authentication: auth, Configuration: "server_configuration", CollectionMode: connection.CollectionMode, Rules: connection.Rules, Options: connection.Options})
+		items = append(items, datasources.ConnectionView{Capabilities: descriptor.Capabilities, QueryLanguages: descriptor.QueryLanguages, ID: connection.Name, Kind: connection.Kind, Endpoint: connection.URL, MimirOrgID: connection.MimirOrgID, Authentication: auth, Configuration: "server_configuration", CollectionMode: connection.CollectionMode, Rules: connection.Rules, Options: connection.Options, Links: connection.Links})
 	}
 	managed := a.Workspace.ManagedSources != nil && a.Workspace.ManagedSources.Enabled()
 	if a.Workspace.ManagedSources != nil {

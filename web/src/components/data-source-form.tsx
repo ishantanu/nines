@@ -18,7 +18,12 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  EvidenceLinkEditor,
+  type EvidenceLinkTemplate,
+} from "./evidence-link-editor";
 interface Connection {
+  links?: EvidenceLinkTemplate[];
   id: string;
   kind: string;
   endpoint: string;
@@ -35,6 +40,7 @@ interface Connection {
   };
 }
 interface Draft {
+  links: EvidenceLinkTemplate[];
   nativeEntityGUID: string;
   name: string;
   kind: string;
@@ -94,6 +100,7 @@ export function DataSourceForm({
   function open() {
     setError("");
     setDraft({
+      links: connection?.links ?? [],
       nativeEntityGUID: connection?.rules?.entityGUID ?? "",
       name: connection?.id ?? "",
       kind: connection?.kind ?? "prometheus",
@@ -647,6 +654,10 @@ export function DataSourceForm({
                   </p>
                 </>
               ) : null}
+              <EvidenceLinkEditor
+                links={draft.links}
+                onChange={(links) => setDraft({ ...draft, links })}
+              />
               {error ? (
                 <p role="alert" className="text-sm text-destructive">
                   {error}

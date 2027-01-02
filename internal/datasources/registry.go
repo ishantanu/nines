@@ -15,6 +15,8 @@ import (
 	"sync"
 	"time"
 
+	v1 "github.com/ishantanu/nines/api/v1alpha1"
+	"github.com/ishantanu/nines/internal/evidencelink"
 	"github.com/ishantanu/nines/internal/identity"
 	"github.com/ishantanu/nines/internal/model"
 	"github.com/ishantanu/nines/internal/providers"
@@ -41,22 +43,25 @@ type Input struct {
 	RulesEnabled     bool              `json:"rulesEnabled"`
 	RulerURL         string            `json:"rulerURL"`
 	ExpectedVersion  int64             `json:"expectedVersion"`
+	// Links open an SLO's logs, traces and dashboards in other tools.
+	Links []v1.EvidenceLinkTemplate `json:"links,omitempty"`
 }
 type record struct {
-	NativeEntityGUID string            `json:"nativeEntityGUID,omitempty"`
-	Options          map[string]string `json:"options,omitempty"`
-	CollectionMode   string            `json:"collectionMode,omitempty"`
-	CredentialFormat string            `json:"credentialFormat,omitempty"`
-	AutoDeploy       bool              `json:"autoDeploy,omitempty"`
-	Reload           bool              `json:"reload,omitempty"`
-	Name             string            `json:"name"`
-	Kind             string            `json:"kind"`
-	URL              string            `json:"url"`
-	MimirOrgID       string            `json:"mimirOrgID,omitempty"`
-	RulesEnabled     bool              `json:"rulesEnabled"`
-	RulerURL         string            `json:"rulerURL,omitempty"`
-	Version          int64             `json:"version"`
-	Secret           []byte            `json:"encryptedSecret,omitempty"`
+	NativeEntityGUID string                    `json:"nativeEntityGUID,omitempty"`
+	Options          map[string]string         `json:"options,omitempty"`
+	CollectionMode   string                    `json:"collectionMode,omitempty"`
+	CredentialFormat string                    `json:"credentialFormat,omitempty"`
+	AutoDeploy       bool                      `json:"autoDeploy,omitempty"`
+	Reload           bool                      `json:"reload,omitempty"`
+	Name             string                    `json:"name"`
+	Kind             string                    `json:"kind"`
+	URL              string                    `json:"url"`
+	MimirOrgID       string                    `json:"mimirOrgID,omitempty"`
+	RulesEnabled     bool                      `json:"rulesEnabled"`
+	RulerURL         string                    `json:"rulerURL,omitempty"`
+	Version          int64                     `json:"version"`
+	Secret           []byte                    `json:"encryptedSecret,omitempty"`
+	Links            []v1.EvidenceLinkTemplate `json:"links,omitempty"`
 }
 type entry struct {
 	record
@@ -187,6 +192,13 @@ func (r *Registry) Target(name string) (rules.Target, bool) {
 	}
 	return *e.target, true
 }
+
+// Links are the evidence link templates of one connection.
+func (r *Registry) Links(name string) []v1.EvidenceLinkTemplate {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.entries[name].Links
+}
 func (r *Registry) public(e entry) ConnectionView {
 	auth := "none"
 	if len(e.Secret) > 0 {
@@ -204,7 +216,7 @@ func (r *Registry) public(e entry) ConnectionView {
 		}
 	}
 	descriptor, _ := providers.Default.Describe(e.Kind)
-	return ConnectionView{Capabilities: descriptor.Capabilities, QueryLanguages: descriptor.QueryLanguages, ID: e.Name, Kind: e.Kind, Endpoint: e.URL, MimirOrgID: e.MimirOrgID, Authentication: auth, Configuration: "managed", Version: e.Version, Rules: destination, Options: copyOptions(e.Options), CollectionMode: collectionMode(e.CollectionMode)}
+	return ConnectionView{Capabilities: descriptor.Capabilities, QueryLanguages: descriptor.QueryLanguages, ID: e.Name, Kind: e.Kind, Endpoint: e.URL, MimirOrgID: e.MimirOrgID, Authentication: auth, Configuration: "managed", Version: e.Version, Rules: destination, Options: copyOptions(e.Options), CollectionMode: collectionMode(e.CollectionMode), Links: e.Links}
 }
 func (r *Registry) List() []ConnectionView {
 	r.mu.RLock()
@@ -240,6 +252,9 @@ func (r *Registry) prepare(v record) (entry, error) {
 	}
 	if v.CollectionMode != "" && v.CollectionMode != "automatic" && v.CollectionMode != "manual" {
 		return entry{}, model.Invalid("collectionMode must be automatic or manual")
+	}
+	if err := evidencelink.Validate(v.Links); err != nil {
+		return entry{}, model.Invalid("%s", err)
 	}
 	if v.Kind == "mimir" && (!tenancy.ValidMimirID(v.MimirOrgID) || !r.orgs[v.MimirOrgID]) {
 		return entry{}, model.Invalid("Mimir organization is not authorized for this tenant")
@@ -378,7 +393,7 @@ func (r *Registry) Save(ctx context.Context, in Input) (ConnectionView, error) {
 	if !exists && len(r.entries)+len(r.reserved) >= 21 {
 		return ConnectionView{}, model.Invalid("tenant connection limit reached")
 	}
-	v := record{NativeEntityGUID: in.NativeEntityGUID, Name: in.Name, Kind: in.Kind, URL: strings.TrimRight(in.URL, "/"), MimirOrgID: in.MimirOrgID, RulesEnabled: in.RulesEnabled, Reload: in.Reload, AutoDeploy: in.AutoDeploy, RulerURL: strings.TrimRight(in.RulerURL, "/"), Version: in.ExpectedVersion + 1, Secret: old.Secret, CredentialFormat: old.CredentialFormat, Options: copyOptions(in.Options), CollectionMode: in.CollectionMode}
+	v := record{NativeEntityGUID: in.NativeEntityGUID, Name: in.Name, Kind: in.Kind, URL: strings.TrimRight(in.URL, "/"), MimirOrgID: in.MimirOrgID, RulesEnabled: in.RulesEnabled, Reload: in.Reload, AutoDeploy: in.AutoDeploy, RulerURL: strings.TrimRight(in.RulerURL, "/"), Version: in.ExpectedVersion + 1, Secret: old.Secret, CredentialFormat: old.CredentialFormat, Options: copyOptions(in.Options), CollectionMode: in.CollectionMode, Links: in.Links}
 	publicationChanged := old.RulesEnabled != v.RulesEnabled || old.NativeEntityGUID != v.NativeEntityGUID
 	if (v.Kind == "datadog" || v.Kind == "newrelic") && !old.RulesEnabled && v.RulesEnabled {
 		publicationChanged = false

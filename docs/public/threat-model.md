@@ -70,6 +70,7 @@ What remains:
 ## Outbound requests
 
 - Owners can add connections only to hosts listed in `NINES_SOURCE_HOSTS`. The list is empty by default, which turns this off.
+- Links to logs, traces and dashboards are opened by a person's browser, never by the server. Only owners set them. They must use HTTPS, carry no credential, and keep a fixed host whatever the SLO's labels say.
 - Nines does not follow redirects from providers, webhooks or identity providers, so a response cannot move a request or its credential elsewhere.
 - Outbound requests have time limits, and provider responses have size limits.
 - Workflow webhooks need HTTPS outside loopback and are signed, so receivers can reject forged or old events.

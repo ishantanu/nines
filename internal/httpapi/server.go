@@ -204,6 +204,7 @@ func newSingle(s *service.Service, log *slog.Logger, workflows *workflow.Service
 	api.HandleFunc("POST /api/slos", a.create)
 	api.HandleFunc("GET /api/slos/{id}/status", a.status)
 	api.HandleFunc("GET /api/slos/{id}/quality", a.measurementQuality)
+	api.HandleFunc("GET /api/slos/{id}/evidence-links", a.evidenceLinks)
 	api.HandleFunc("GET /api/slos/{id}/customers", a.customerReport)
 	api.HandleFunc("GET /api/slos/{id}/budget", a.budgetDecision)
 	api.HandleFunc("GET /api/slos/{id}/samples", a.samples)

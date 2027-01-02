@@ -57,6 +57,7 @@ import {
 import { SLIValue, SLOAlertState } from "./sli-value";
 import { SLOIntegrationStatus } from "./integration-status";
 import { BudgetDecisionPanel } from "./budget-decision";
+import { EvidenceLinks } from "./evidence-links";
 import { MeasurementQualityPanel } from "./measurement-quality";
 import { CustomerReportPanel } from "./customer-report";
 import { SLOHealthNotice } from "./slo-health-notice";
@@ -678,6 +679,15 @@ export function ObjectiveDetail({
         </p>
       ) : status ? (
         <SLOHealthNotice status={status} />
+      ) : null}
+      {objective && !objective.slo.retirement ? (
+        <EvidenceLinks
+          scope={scope}
+          slo={objective.slo.id}
+          title="Logs, traces and dashboards"
+          rangeLabel="Opens the last hour."
+          refreshKey={refreshKey}
+        />
       ) : null}
       <Tabs value={tab} onValueChange={setTab} className="detail-tabs">
         <TabsList className="detail-tab-list">

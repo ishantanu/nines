@@ -452,6 +452,18 @@ func coreCommand(action, kind string, o *options) *cobra.Command {
 			if len(q) > 0 {
 				path += "?" + q.Encode()
 			}
+		case "links":
+			q := url.Values{}
+			if *from != "" {
+				q.Set("from", *from)
+			}
+			if *to != "" {
+				q.Set("to", *to)
+			}
+			path = "/api/slos/" + id + "/evidence-links"
+			if len(q) > 0 {
+				path += "?" + q.Encode()
+			}
 		case "quality":
 			q := url.Values{}
 			if *customers && *cohorts {

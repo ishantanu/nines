@@ -23,6 +23,7 @@ var generatedTypes = map[string]any{
 	"History":              engine.History{},
 	"CustomerReport":       v1.CustomerReport{},
 	"ErrorBudgetDecision":  v1.ErrorBudgetDecision{},
+	"EvidenceLinks":        v1.EvidenceLinks{},
 	"RetirementPlan":       v1.RetirementPlan{},
 	"RetirementInput":      v1.RetirementInput{},
 	"RetirementReceipt":    v1.RetirementReceipt{},

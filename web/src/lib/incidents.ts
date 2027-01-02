@@ -113,6 +113,23 @@ export const stateLabels: Record<IncidentState, string> = {
   resolved: "Closed",
 };
 
+// The range to look for evidence of one SLO's burn: from 15 minutes before
+// users were affected, to see what changed, until its alerts cleared. No end
+// means it is still burning.
+export function evidenceRange(incident: Incident, slo: IncidentSLO) {
+  const starts = [
+    incident.impact.find((i) => i.sloId === slo.id)?.impactStartedAt,
+    slo.firingSince,
+  ].flatMap((t) => (t ? [Date.parse(t)] : []));
+  const start = starts.length
+    ? Math.min(...starts)
+    : Date.parse(incident.openedAt);
+  return {
+    from: new Date(start - 15 * 60_000).toISOString(),
+    to: slo.firing ? undefined : (slo.clearedAt ?? incident.resolvedAt),
+  };
+}
+
 export function listIncidents(scope: RequestScope, signal?: AbortSignal) {
   return api<{ burns: Incident[] }>("/api/burns?limit=100", scope, {
     signal,

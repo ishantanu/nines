@@ -1,6 +1,7 @@
 package datasources
 
 import (
+	v1 "github.com/ishantanu/nines/api/v1alpha1"
 	"github.com/ishantanu/nines/internal/telemetryprovider"
 	"github.com/ishantanu/nines/internal/tenancy"
 )
@@ -22,4 +23,6 @@ type ConnectionView struct {
 	Rules          *tenancy.RuleDestination `json:"rules"`
 	Options        map[string]string        `json:"options"`
 	CollectionMode string                   `json:"collectionMode"`
+	// Links open an SLO's logs, traces and dashboards in other tools.
+	Links []v1.EvidenceLinkTemplate `json:"links,omitempty"`
 }

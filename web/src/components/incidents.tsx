@@ -14,6 +14,7 @@ import {
   badEventsText,
   budgetText,
   coverageLabels,
+  evidenceRange,
   detectionLag,
   formatTime,
   listIncidents,
@@ -30,6 +31,7 @@ import {
 } from "@/lib/incidents";
 import { useResourceRoute } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { EvidenceLinks } from "./evidence-links";
 import { ActionItemsEditor, IncidentLinksEditor } from "./incident-record";
 
 function StateBadge({ state }: { state: IncidentState }) {
@@ -49,6 +51,7 @@ function StateBadge({ state }: { state: IncidentState }) {
 }
 
 export function IncidentDetail({
+  scope,
   incident,
   objectives,
   journeys = [],
@@ -60,6 +63,7 @@ export function IncidentDetail({
   onSLO,
   onJourney,
 }: {
+  scope: RequestScope;
   incident: Incident;
   objectives: Objective[];
   journeys?: Journey[];
@@ -218,6 +222,26 @@ export function IncidentDetail({
           status. Missing data stays unknown, never zero.
         </p>
       </section>
+
+      {incident.slos.map((slo) => {
+        const range = evidenceRange(incident, slo);
+        return (
+          <EvidenceLinks
+            key={slo.id}
+            scope={scope}
+            slo={slo.id}
+            title={`Logs, traces and dashboards for ${name(slo.id)}`}
+            rangeLabel={
+              range.to
+                ? "Opens the burn, from 15 minutes before it started."
+                : "Opens from 15 minutes before the burn started until now."
+            }
+            from={range.from}
+            to={range.to}
+            refreshKey={range.to ? undefined : incident}
+          />
+        );
+      })}
 
       <section aria-labelledby="incident-journeys">
         <h3 id="incident-journeys" className="mb-2 text-sm font-medium">
@@ -413,6 +437,7 @@ export function Incidents({
         {current ? (
           <Card className="investigation-main overflow-y-auto">
             <IncidentDetail
+              scope={scope}
               incident={current}
               objectives={objectives}
               writable={writable}

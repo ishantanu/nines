@@ -17,6 +17,7 @@ import (
 
 	v1 "github.com/ishantanu/nines/api/v1alpha1"
 	"github.com/ishantanu/nines/internal/auditarchive"
+	"github.com/ishantanu/nines/internal/evidencelink"
 	"github.com/ishantanu/nines/internal/gitops"
 	"github.com/ishantanu/nines/internal/intentmodel"
 	"github.com/ishantanu/nines/internal/kubediscovery"
@@ -91,6 +92,8 @@ type Source struct {
 	Options        map[string]string `json:"options,omitempty" yaml:"options,omitempty"`
 	CredentialsEnv map[string]string `json:"credentialsEnv,omitempty" yaml:"credentialsEnv,omitempty"`
 	Rules          *RuleDestination  `json:"rules,omitempty" yaml:"rules,omitempty"`
+	// Links open an SLO's logs, traces and dashboards in other tools.
+	Links []v1.EvidenceLinkTemplate `json:"links,omitempty" yaml:"links,omitempty"`
 
 	Kind             string `json:"kind" yaml:"kind"`
 	URL              string `json:"url,omitempty" yaml:"url,omitempty"`
@@ -246,6 +249,9 @@ func parse(b []byte, lookup func(string) string, identityEnabled bool) ([]Resolv
 		if !ValidID(s.Kind) {
 			return nil, fmt.Errorf("source kind must be a provider identifier")
 		}
+		if err := evidencelink.Validate(s.Links); err != nil {
+			return nil, fmt.Errorf("tenant %s: %w", t.ID, err)
+		}
 		if len(s.Options) > 16 {
 			return nil, fmt.Errorf("configure at most 16 provider options")
 		}
@@ -273,7 +279,7 @@ func parse(b []byte, lookup func(string) string, identityEnabled bool) ([]Resolv
 		}
 
 		if s.Kind == "manual" {
-			if len(s.Options) > 0 || len(s.CredentialsEnv) > 0 || s.Rules != nil || s.URL != "" || s.MimirOrgID != "" || s.BearerTokenEnv != "" || s.BasicUsername != "" || s.BasicPasswordEnv != "" {
+			if len(s.Links) > 0 || len(s.Options) > 0 || len(s.CredentialsEnv) > 0 || s.Rules != nil || s.URL != "" || s.MimirOrgID != "" || s.BearerTokenEnv != "" || s.BasicUsername != "" || s.BasicPasswordEnv != "" {
 				return nil, fmt.Errorf("manual source cannot contain upstream configuration")
 			}
 		} else {
